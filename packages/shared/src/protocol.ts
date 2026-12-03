@@ -15,9 +15,21 @@ export type GameMode = "solo" | "duo";
 
 export type Ack<T> = { ok: true; data: T } | { ok: false; error: Problem };
 
+/** Longest nickname, in characters. */
+export const NICKNAME_MAX = 20;
+
+/** Trims a nickname, drops control characters and collapses spaces. "" means none. */
+export function cleanNickname(raw: string): string {
+  return [...raw.replace(/[\p{C}]/gu, "").replace(/\s+/g, " ").trim()].slice(0, NICKNAME_MAX).join("").trim();
+}
+
 export interface SeatView {
   seat: Seat;
   isAi: boolean;
+  /** Null for the AI and for a Gardener who has not chosen one yet. */
+  nickname: string | null;
+  /** Ready to start (the host starts the game instead). Always true for the AI. */
+  ready: boolean;
   /** A human seat with nobody in it yet, or whose player dropped. */
   connected: boolean;
   occupied: boolean;
@@ -29,8 +41,10 @@ export interface RoomView {
   /** Language of the words and clues, chosen when the room was created. */
   language: Language;
   you: { seat: Seat };
+  /** The Gardener who opened the room: sets up and starts each game. */
+  host: Seat;
   seats: SeatView[];
-  /** null while the room waits for its second Gardener. */
+  /** null in the lobby, before each game. */
   game: GameView | null;
   ai: { kind: "claude" | "practice"; thinking: boolean; error: Problem | null } | null;
 }
@@ -40,14 +54,22 @@ export interface CreateRoomRequest {
   /** Language of the words and clues for every game in this room. */
   language: Language;
   playerId: string;
+  /** The creator's saved nickname, if any. */
+  nickname?: string;
 }
 
 export type CreateRoomResponse = Ack<{ roomId: string }>;
 
 export type ClientMessage =
   | { type: "action"; id: number; action: Action }
-  /** Starts a new game in the same room, once the current one is over. */
-  | { type: "rematch"; id: number };
+  /** Lobby: your nickname and whether you are ready. */
+  | { type: "profile"; id: number; nickname: string; ready: boolean }
+  /** Lobby, host only: the next game's settings. */
+  | { type: "setup"; id: number; language: Language }
+  /** Lobby, host only: starts the game once everyone is ready. */
+  | { type: "start"; id: number }
+  /** After a game: back to the lobby to set up the next one. */
+  | { type: "toLobby"; id: number };
 
 export type ServerMessage =
   | { type: "room"; room: RoomView }

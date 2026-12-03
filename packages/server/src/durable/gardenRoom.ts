@@ -37,6 +37,11 @@ export class GardenRoomObject extends DurableObject<Env> {
         // Rooms from before the French version were all English.
         saved.language ??= "en";
         if (saved.game) saved.game.language ??= "en";
+        // Rooms from before the lobby had no nicknames or ready flags.
+        for (const seat of Object.values(saved.seats)) {
+          seat.nickname ??= null;
+          seat.ready ??= seat.isAi;
+        }
         this.attach(saved);
       }
     });
@@ -85,10 +90,17 @@ export class GardenRoomObject extends DurableObject<Env> {
     if (!parsed.success) return;
 
     const message = parsed.data;
+    const player = attachment.playerId;
     const result =
       message.type === "action"
-        ? this.logic.act(attachment.playerId, message.action)
-        : this.logic.rematch(attachment.playerId);
+        ? this.logic.act(player, message.action)
+        : message.type === "profile"
+          ? this.logic.setProfile(player, message.nickname, message.ready)
+          : message.type === "setup"
+            ? this.logic.setup(player, message.language)
+            : message.type === "start"
+              ? this.logic.start(player)
+              : this.logic.toLobby(player);
     this.send(ws, result.ok ? { type: "ack", id: message.id, ok: true } : { type: "ack", id: message.id, ok: false, error: result.error });
     // Resume an AI turn that a restart may have interrupted.
     void this.logic.runAiTurn();

@@ -5,7 +5,7 @@ import { useI18n } from "../i18n/I18nContext.js";
 import { partnerName } from "../names.js";
 import { ClueForm } from "./ClueForm.js";
 
-export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
+export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameView; targets: readonly number[] }) {
   const connection = useConnection();
   const { t, describe } = useI18n();
   const [error, setError] = useState<Problem | null>(null);
@@ -27,7 +27,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
       <div className={`panel turn ${game.phase}`}>
         <h2>{message}</h2>
         <p className="muted">{t.turn.bothSidesShown(partner)}</p>
-        <button type="button" className="primary" onClick={async () => setError(await connection.requestRematch())}>
+        <button type="button" className="primary" onClick={async () => setError(await connection.toLobby())}>
           {t.turn.playAgain}
         </button>
         {error && <p className="error">{describe(error)}</p>}
@@ -52,6 +52,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
             : t.turn.foundAllPartnerFlowers(partner)}{" "}
           {game.yourFlowersLeft > 0 ? t.turn.partnerMustFind(game.yourFlowersLeft, partner) : t.turn.allYoursBloomed}
         </p>
+        {game.partnerFlowersLeft > 0 && <p className="muted">{t.turn.tapToMark}</p>}
         {room.ai?.thinking && (
           <p className="muted">
             <span className="pulse" aria-hidden="true">🌱</span> {t.turn.choosing(partner)}
@@ -68,7 +69,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
         {aiNote}
         <h2>{t.turn.firstClueTitle}</h2>
         <p className="muted">{t.turn.clueHint}</p>
-        <ClueForm game={game} />
+        <ClueForm game={game} targets={targets} />
         <p className="or">
           {t.turn.or}{" "}
           <button type="button" onClick={() => send({ type: "pass" })}>
@@ -89,7 +90,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
           {t.turn.clueHint}
           {game.partnerDone && ` ${t.turn.partnerDone(partner)}`}
         </p>
-        <ClueForm game={game} />
+        <ClueForm game={game} targets={targets} />
         {errorNote}
       </div>
     );
@@ -109,6 +110,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
           {t.turn.pickOn(partner)}{" "}
           {game.guessesLeft === null ? t.turn.keepGoing : t.turn.picksLeft(game.guessesLeft)}
         </p>
+        <p className="muted">{t.turn.tapToMark}</p>
         <button type="button" disabled={game.guessesMade === 0} onClick={() => send({ type: "endGuessing" })}>
           {t.turn.stop}
         </button>

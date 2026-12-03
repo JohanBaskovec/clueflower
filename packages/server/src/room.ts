@@ -2,6 +2,7 @@ import {
   type Action,
   applyAction,
   canPick,
+  cleanNickname,
   createGame,
   type CreateRoomRequest,
   type GameMode,
@@ -23,16 +24,23 @@ import type { AiGardener } from "./ai/types.js";
 export interface SeatState {
   playerId: string | null;
   isAi: boolean;
+  nickname: string | null;
+  /** Lobby only: ready for the host to start. */
+  ready: boolean;
 }
+
+/** The creator sits here and hosts: sets up and starts each game. */
+export const HOST: Seat = "a";
 
 /** Everything about one room that must survive a restart. Plain JSON. */
 export interface RoomState {
   id: string;
   mode: GameMode;
-  /** Language of the words and clues, for every game in this room. */
+  /** Language of the words and clues of the next (or current) game. The host picks it in the lobby. */
   language: Language;
   rules: RulesConfig;
   seats: Record<Seat, SeatState>;
+  /** Null in the lobby, before each game. */
   game: GameState | null;
   /** Increments with every new game, so a slow AI turn can tell it is stale. */
   gameNumber: number;
@@ -64,8 +72,8 @@ function deal(rules: RulesConfig, language: Language, rng: Rng): GameState {
 }
 
 /**
- * A fresh room. The creator sits at seat "a". Solo rooms seat the AI at "b"
- * and are dealt at once; Duo rooms wait for the second Gardener.
+ * A fresh room, in its lobby. The creator sits at seat "a" and hosts. Solo
+ * rooms seat the AI at "b"; Duo rooms wait for the second Gardener.
  */
 export function newRoomState(
   id: string,
@@ -74,9 +82,10 @@ export function newRoomState(
   rng: Rng,
   now = Date.now(),
 ): RoomState {
+  const nickname = cleanNickname(req.nickname ?? "") || null;
   const seats: Record<Seat, SeatState> = {
-    a: { playerId: req.playerId, isAi: false },
-    b: { playerId: null, isAi: req.mode === "solo" },
+    a: { playerId: req.playerId, isAi: false, nickname, ready: false },
+    b: { playerId: null, isAi: req.mode === "solo", nickname: null, ready: req.mode === "solo" },
   };
   return {
     id,
@@ -84,15 +93,15 @@ export function newRoomState(
     language: req.language,
     rules,
     seats,
-    game: req.mode === "solo" ? deal(rules, req.language, rng) : null,
-    gameNumber: req.mode === "solo" ? 1 : 0,
+    game: null,
+    gameNumber: 0,
     aiError: null,
     aiCalls: 0,
     lastActivity: now,
   };
 }
 
-/** The rules of a room: seating, moves, rematches and the AI partner's turns. */
+/** The rules of a room: seating, the lobby, moves and the AI partner's turns. */
 export class RoomLogic {
   private aiThinking = false;
   private readonly rng: Rng;
@@ -118,9 +127,74 @@ export class RoomLogic {
       seat = free;
     }
     this.touch();
-    if (!this.state.game && this.isFull()) this.startGame();
-    else this.deps.onChange();
+    this.deps.onChange();
     return { ok: true, value: seat };
+  }
+
+  /** Lobby: a Gardener's nickname and whether they are ready. */
+  setProfile(playerId: string, rawNickname: string, ready: boolean): Result<null> {
+    const seat = this.seatOf(playerId);
+    if (!seat) return { ok: false, error: problem("notInRoom") };
+    if (this.state.game) return { ok: false, error: problem("notInLobby") };
+    const nickname = cleanNickname(rawNickname) || null;
+    if (ready && !nickname) return { ok: false, error: problem("nicknameNeeded") };
+    this.state.seats[seat].nickname = nickname;
+    this.state.seats[seat].ready = ready && seat !== HOST;
+    this.touch();
+    this.deps.onChange();
+    return { ok: true, value: null };
+  }
+
+  /** Lobby, host only: the next game's language. Everyone must confirm again. */
+  setup(playerId: string, language: Language): Result<null> {
+    const check = this.hostInLobby(playerId);
+    if (!check.ok) return check;
+    if (language !== this.state.language) {
+      this.state.language = language;
+      for (const s of SEATS) if (!this.state.seats[s].isAi) this.state.seats[s].ready = false;
+    }
+    this.touch();
+    this.deps.onChange();
+    return { ok: true, value: null };
+  }
+
+  /** Lobby, host only: deals the game once every other Gardener is here and ready. */
+  start(playerId: string): Result<null> {
+    const check = this.hostInLobby(playerId);
+    if (!check.ok) return check;
+    if (!this.state.seats[HOST].nickname) return { ok: false, error: problem("nicknameNeeded") };
+    for (const s of SEATS) {
+      const seat = this.state.seats[s];
+      if (s === HOST || seat.isAi) continue;
+      if (seat.playerId === null || !this.deps.isConnected(seat.playerId)) {
+        return { ok: false, error: problem("partnerMissing") };
+      }
+      if (!seat.ready) return { ok: false, error: problem("partnerNotReady") };
+    }
+    this.startGame();
+    return { ok: true, value: null };
+  }
+
+  /** After a game: back to the lobby, where the host sets up the next one. */
+  toLobby(playerId: string): Result<null> {
+    if (!this.state.game) return { ok: false, error: problem("noGameToReplay") };
+    if (!this.seatOf(playerId)) return { ok: false, error: problem("notInRoom") };
+    if (!isGameOver(this.state.game)) return { ok: false, error: problem("gameStillRunning") };
+    this.state.game = null;
+    this.state.gameNumber += 1;
+    this.state.aiError = null;
+    for (const s of SEATS) if (!this.state.seats[s].isAi) this.state.seats[s].ready = false;
+    this.touch();
+    this.deps.onChange();
+    return { ok: true, value: null };
+  }
+
+  private hostInLobby(playerId: string): Result<null> {
+    const seat = this.seatOf(playerId);
+    if (!seat) return { ok: false, error: problem("notInRoom") };
+    if (seat !== HOST) return { ok: false, error: problem("notHost") };
+    if (this.state.game) return { ok: false, error: problem("notInLobby") };
+    return { ok: true, value: null };
   }
 
   act(playerId: string, action: Action): Result<null> {
@@ -132,14 +206,6 @@ export class RoomLogic {
     return result;
   }
 
-  rematch(playerId: string): Result<null> {
-    if (!this.state.game) return { ok: false, error: problem("noGameToReplay") };
-    if (!this.seatOf(playerId)) return { ok: false, error: problem("notInRoom") };
-    if (!isGameOver(this.state.game)) return { ok: false, error: problem("gameStillRunning") };
-    this.startGame();
-    return { ok: true, value: null };
-  }
-
   viewFor(you: Seat): RoomView {
     const { seats, game } = this.state;
     const hasAi = SEATS.some((s) => seats[s].isAi);
@@ -148,11 +214,14 @@ export class RoomLogic {
       mode: this.state.mode,
       language: this.state.language,
       you: { seat: you },
+      host: HOST,
       seats: SEATS.map((s) => {
         const seat = seats[s];
         return {
           seat: s,
           isAi: seat.isAi,
+          nickname: seat.isAi ? null : seat.nickname,
+          ready: seat.isAi || seat.ready,
           occupied: seat.isAi || seat.playerId !== null,
           connected: seat.isAi || (seat.playerId !== null && this.deps.isConnected(seat.playerId)),
         };
@@ -191,7 +260,7 @@ export class RoomLogic {
       const view = viewFor(game, seat);
       if (givesClue) {
         const clue = await this.withFallback((ai) => ai.giveClue(view));
-        if (stillCurrent()) this.apply(seat, { type: "giveClue", word: clue.word, count: clue.count });
+        if (stillCurrent()) this.apply(seat, { type: "giveClue", word: clue.word, targets: clue.targets });
       } else {
         const chosen = await this.withFallback((ai) => ai.chooseGuesses(view));
         for (const index of chosen) {
@@ -242,10 +311,6 @@ export class RoomLogic {
     this.touch();
     this.deps.onChange();
     return { ok: true, value: null };
-  }
-
-  private isFull(): boolean {
-    return SEATS.every((s) => this.state.seats[s].isAi || this.state.seats[s].playerId !== null);
   }
 
   private touch(): void {

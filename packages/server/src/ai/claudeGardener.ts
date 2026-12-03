@@ -1,16 +1,31 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { type Clue, type GameView, normalizeWord, problemText, validateClue } from "@clueflower/shared";
+import { type GameView, normalizeWord, problemText, validateClue } from "@clueflower/shared";
 import { z } from "zod";
 import type { ModelChoice } from "../env.js";
 import { clueGiverPrompt, SYSTEM_PROMPT, seekerPrompt } from "./prompts.js";
-import type { AiGardener } from "./types.js";
+import type { AiClue, AiGardener } from "./types.js";
 
 const ClueAnswer = z.object({
   clue: z.string(),
-  count: z.number().int(),
+  /** Your own flowers the clue points to; the clue's number is how many. */
   targets: z.array(z.string()),
 });
+
+/** Maps target words to the AI's own flowers still in play, or explains what is wrong. */
+function matchTargets(view: GameView, words: string[]): { targets: number[] } | { error: string } {
+  const targets: number[] = [];
+  for (const word of words) {
+    const index = view.cards.findIndex((c) => normalizeWord(c.word) === normalizeWord(word));
+    const card = view.cards[index];
+    if (!card || card.bloomed || card.yours !== "flower") {
+      return { error: `"${word}" is not one of your flowers still in play. Targets must be copied exactly from your flowers list.` };
+    }
+    if (!targets.includes(index)) targets.push(index);
+  }
+  if (targets.length === 0) return { error: "List at least one target flower." };
+  return { targets };
+}
 
 const GuessAnswer = z.object({
   guesses: z.array(z.string()),
@@ -77,25 +92,27 @@ export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener
   return {
     kind: "claude",
 
-    async giveClue(view: GameView): Promise<Clue> {
+    async giveClue(view: GameView): Promise<AiClue> {
       const messages: Anthropic.Beta.BetaMessageParam[] = [
         { role: "user", content: clueGiverPrompt(view) },
       ];
       // One retry with the rule it broke, then give up (the caller falls back).
       for (let attempt = 0; attempt < 2; attempt++) {
         const { answer, content } = await ask(options.clue, ClueAnswer, messages);
-        const clue = { word: answer.clue.trim(), count: answer.count };
-        const error = validateClue(view.cards, view.yourFlowersLeft, clue);
-        if (error === null) {
-          console.log(`[ai] clue "${clue.word}" ${clue.count} → ${answer.targets.join(", ")}`);
-          return clue;
+        const word = answer.clue.trim();
+        const matched = matchTargets(view, answer.targets);
+        const problem =
+          "error" in matched
+            ? matched.error
+            : validateClue(view.cards, view.yourFlowersLeft, { word, count: matched.targets.length });
+        if (problem === null && "targets" in matched) {
+          console.log(`[ai] clue "${word}" ${matched.targets.length} → ${answer.targets.join(", ")}`);
+          return { word, targets: matched.targets };
         }
+        const reason = typeof problem === "string" ? problem : problemText(problem!, "en");
         messages.push(
           { role: "assistant", content },
-          {
-            role: "user",
-            content: `That clue is not allowed: ${problemText(error, "en")} Give a different clue.`,
-          },
+          { role: "user", content: `That clue is not allowed: ${reason} Give a different clue.` },
         );
       }
       throw new Error("Claude could not find a legal clue.");

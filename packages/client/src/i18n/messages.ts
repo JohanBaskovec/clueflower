@@ -14,25 +14,46 @@ export interface Name {
  */
 export interface Messages {
   languageSwitch: string;
-  names: { claude: Name; practice: Name; partner: Name };
+  names: { claude: Name; practice: Name; partner: Name; you: Name };
+  /** A Gardener's nickname as a Name. */
+  nickname: (nickname: string) => Name;
   kinds: Record<CardKind, string>;
   home: {
     title: string;
     lead: string;
-    wordsLegend: string;
-    wordsHint: string;
     playClaude: string;
     playFriend: string;
     howTo: string;
     rules: string[];
   };
-  waiting: {
+  lobby: {
     title: string;
-    body: string;
+    invite: string;
     copy: string;
     copied: string;
     code: string;
-    words: (language: string) => string;
+    gardeners: string;
+    host: string;
+    you: string;
+    ready: string;
+    notReady: string;
+    away: string;
+    emptySeat: string;
+    noNickname: string;
+    setup: string;
+    words: string;
+    wordsHint: string;
+    wordsChosen: (language: string) => string;
+    nickname: string;
+    nicknamePlaceholder: string;
+    readyButton: string;
+    notReadyButton: string;
+    start: string;
+    waitJoin: string;
+    waitReady: (partner: Name) => string;
+    waitHost: (host: Name) => string;
+    youAreReady: string;
+    needNickname: string;
   };
   room: { opening: string; back: string; reconnecting: string };
   status: {
@@ -53,8 +74,19 @@ export interface Messages {
     weedOnYourSide: string;
     weedOnTheirSide: (partner: Name) => string;
     onTheirSide: (kind: string, partner: Name) => string;
+    maybe: string;
+    target: string;
+    pick: (word: string) => string;
+    linked: (clues: string) => string;
   };
-  clueForm: { clue: string; placeholder: string; for: string; give: string };
+  clueForm: {
+    clue: string;
+    placeholder: string;
+    for: string;
+    give: string;
+    tapFlowers: string;
+    targets: (words: string, n: number) => string;
+  };
   turn: {
     won: (daysLeft: number) => string;
     lostAmanita: string;
@@ -80,18 +112,20 @@ export interface Messages {
     keepGoing: string;
     picksLeft: (n: number) => string;
     stop: string;
+    tapToMark: string;
     thinking: (partner: Name) => string;
     picking: (partner: Name, word: string, count: number) => string;
   };
   log: {
     title: string;
     day: string;
-    clue: (byYou: boolean, partner: Name, clue: string) => string;
+    /** `targets`: the words the clue was meant for, shown once the game is over. */
+    clue: (by: Name, clue: string, targets: string | null) => string;
     bloomed: (word: string) => string;
-    weed: (word: string, yourSide: boolean, partner: Name) => string;
-    amanita: (word: string, yourSide: boolean, partner: Name) => string;
-    stopped: (byYou: boolean, partner: Name) => string;
-    passed: (byYou: boolean, partner: Name) => string;
+    weed: (word: string, side: Name) => string;
+    amanita: (word: string, side: Name) => string;
+    stopped: (by: Name) => string;
+    passed: (by: Name, to: Name) => string;
     suddenDeath: string;
     won: string;
     lostAmanita: string;
@@ -110,33 +144,54 @@ const en: Messages = {
     claude: { name: "Claude", Name: "Claude", of: "Claude's" },
     practice: { name: "the practice bot", Name: "The practice bot", of: "the practice bot's" },
     partner: { name: "your partner", Name: "Your partner", of: "your partner's" },
+    you: { name: "you", Name: "You", of: "your" },
   },
+  nickname: (n) => ({ name: n, Name: n, of: /s$/i.test(n) ? `${n}'` : `${n}'s` }),
   kinds: { flower: "flower", weed: "weed", amanita: "Amanita" },
   home: {
     title: "Grow a garden with one-word clues",
     lead:
       "You and your partner each see a different side of the garden key. Take turns giving one-word clues that lead the other to your flowers. Find all 15 flowers in 9 days, and never pick an Amanita.",
-    wordsLegend: "Words",
-    wordsHint: "The language of the cards and clues, for this game.",
     playClaude: "Play with Claude",
     playFriend: "Play with a friend",
     howTo: "How to play",
     rules: [
       "Each Gardener sees 25 words and their own side of the key: 9 🌸 flowers, 13 🌿 weeds and 3 🍄 Amanitas.",
       "The two sides overlap: 3 flowers are flowers for both of you, and one Amanita is deadly for both. A flower on your side can be an Amanita on your partner's.",
-      "Whoever has a good clue first starts. A clue is one word and a number, like “petal 3”, pointing to flowers on your side.",
-      "Your partner picks cards one at a time, judged by your side. A flower lets them keep going, a weed ends the day, an Amanita loses the game.",
+      "Whoever has a good clue first starts. A clue is one word, like “petal”: type it, then tap the flowers on your side it is for. The number of flowers is shown with the clue.",
+      "Your partner picks cards one at a time, judged by your side (tap a card to mark it ✓, then 👆 to pick it). A flower lets them keep going, a weed ends the day, an Amanita loses the game.",
       "Then it's their turn to give a clue. Find all 15 flowers before the 9 days are over.",
       "🌙 Flowers left after day 9? Sudden death: no more clues, each of you picks the other's last flowers, and any miss loses.",
     ],
   },
-  waiting: {
-    title: "Waiting for your fellow Gardener",
-    body: "Send them this link. The game starts as soon as they open it.",
+  lobby: {
+    title: "Getting the garden ready",
+    invite: "Send this link to your fellow Gardener:",
     copy: "Copy link",
     copied: "Copied",
     code: "Garden code",
-    words: (language) => `Words: ${language}`,
+    gardeners: "Gardeners",
+    host: "host",
+    you: "you",
+    ready: "ready",
+    notReady: "not ready yet",
+    away: "away",
+    emptySeat: "Waiting for someone to join…",
+    noNickname: "choosing a nickname…",
+    setup: "Game setup",
+    words: "Words",
+    wordsHint: "The language of the cards and clues.",
+    wordsChosen: (language) => `Words: ${language}`,
+    nickname: "Your nickname",
+    nicknamePlaceholder: "e.g. Rosa",
+    readyButton: "I'm ready",
+    notReadyButton: "Not ready",
+    start: "Start the game",
+    waitJoin: "Waiting for your fellow Gardener to join.",
+    waitReady: (p) => `Waiting for ${p.name} to be ready.`,
+    waitHost: (p) => `Waiting for ${p.name} to start the game.`,
+    youAreReady: "You're ready.",
+    needNickname: "Choose a nickname first.",
   },
   room: { opening: "Opening the garden gate…", back: "Back to the gate", reconnecting: "Reconnecting…" },
   status: {
@@ -158,8 +213,19 @@ const en: Messages = {
     weedOnYourSide: "picked as a weed on your side",
     weedOnTheirSide: (p) => `picked as a weed on ${p.of} side`,
     onTheirSide: (kind, p) => `${kind} on ${p.of} side`,
+    maybe: "marked as maybe",
+    target: "chosen for your clue",
+    pick: (word) => `Pick ${word}`,
+    linked: (clues) => `your clue: ${clues}`,
   },
-  clueForm: { clue: "Clue", placeholder: "one word", for: "For", give: "Give clue" },
+  clueForm: {
+    clue: "Clue",
+    placeholder: "one word",
+    for: "For",
+    give: "Give clue",
+    tapFlowers: "Tap the 🌸 flowers on the board that your clue is for.",
+    targets: (words, n) => `${words} (${n})`,
+  },
   turn: {
     won: (d) => `The garden is in full bloom! ${d} ${plural(d, "day", "days")} to spare.`,
     lostAmanita: "An Amanita poisoned the garden. 🍄",
@@ -186,18 +252,19 @@ const en: Messages = {
     keepGoing: "Keep going while you find flowers; a weed ends the day.",
     picksLeft: (n) => `You may pick ${n} more today.`,
     stop: "Stop for today",
+    tapToMark: "Tap a card to mark it ✓ as a maybe, then press 👆 on it to pick it.",
     thinking: (p) => `${p.Name} is thinking of a clue…`,
     picking: (p, word, count) => `${p.Name} is picking cards for “${word}” ${count}…`,
   },
   log: {
     title: "Garden journal",
     day: "Day",
-    clue: (byYou, p, clue) => `${byYou ? "You" : p.Name}: ${clue}`,
+    clue: (by, clue, targets) => `${by.Name}: ${clue}${targets ? ` for ${targets}` : ""}`,
     bloomed: (word) => `🌸 ${word} bloomed`,
-    weed: (word, yours, p) => `🌿 ${word} was a weed on ${yours ? "your" : p.of} side`,
-    amanita: (word, yours, p) => `🍄 ${word} was an Amanita on ${yours ? "your" : p.of} side!`,
-    stopped: (byYou, p) => `${byYou ? "You" : p.Name} stopped for the day`,
-    passed: (byYou, p) => (byYou ? `You let ${p.name} give the first clue` : `${p.Name} let you give the first clue`),
+    weed: (word, side) => `🌿 ${word} was a weed on ${side.of} side`,
+    amanita: (word, side) => `🍄 ${word} was an Amanita on ${side.of} side!`,
+    stopped: (by) => `${by.Name} stopped for the day`,
+    passed: (by, to) => `${by.Name} let ${to.name} give the first clue`,
     suddenDeath: "🌙 Sudden death: no more clues, any miss loses",
     won: "🌼 Every flower bloomed",
     lostAmanita: "The garden was poisoned",
@@ -212,33 +279,54 @@ const fr: Messages = {
     claude: { name: "Claude", Name: "Claude", of: "de Claude" },
     practice: { name: "le robot d'entraînement", Name: "Le robot d'entraînement", of: "du robot d'entraînement" },
     partner: { name: "ton partenaire", Name: "Ton partenaire", of: "de ton partenaire" },
+    you: { name: "toi", Name: "Toi", of: "de toi" },
   },
+  nickname: (n) => ({ name: n, Name: n, of: /^[aeiouyhàâäéèêëîïôöùûü]/i.test(n) ? `d'${n}` : `de ${n}` }),
   kinds: { flower: "fleur", weed: "mauvaise herbe", amanita: "amanite" },
   home: {
     title: "Faites pousser un jardin avec des indices d'un mot",
     lead:
       "Ton partenaire et toi voyez chacun un côté différent de la clé du jardin. Donnez-vous à tour de rôle des indices d'un seul mot pour guider l'autre vers vos fleurs. Trouvez les 15 fleurs en 9 jours, sans jamais choisir une amanite.",
-    wordsLegend: "Mots",
-    wordsHint: "La langue des cartes et des indices, pour cette partie.",
     playClaude: "Jouer avec Claude",
     playFriend: "Jouer avec un ami",
     howTo: "Comment jouer",
     rules: [
       `Chaque jardinier voit 25 mots et son propre côté de la clé${nb}: 9 🌸 fleurs, 13 🌿 mauvaises herbes et 3 🍄 amanites.`,
       `Les deux côtés se recoupent${nb}: 3 fleurs sont des fleurs pour vous deux, et une amanite est mortelle pour les deux. Une fleur de ton côté peut être une amanite du côté de ton partenaire.`,
-      `Le premier qui a un bon indice commence. Un indice, c'est un mot et un nombre, comme «${nb}pétale 3${nb}», qui désigne des fleurs de ton côté.`,
-      "Ton partenaire choisit les cartes une par une, jugées selon ton côté. Une fleur lui permet de continuer, une mauvaise herbe termine la journée, une amanite fait perdre la partie.",
+      `Le premier qui a un bon indice commence. Un indice, c'est un seul mot, comme «${nb}pétale${nb}»${nb}: tape-le, puis touche les fleurs de ton côté qu'il désigne. Le nombre de fleurs s'affiche avec l'indice.`,
+      "Ton partenaire choisit les cartes une par une, jugées selon ton côté (touche une carte pour la marquer ✓, puis 👆 pour la choisir). Une fleur lui permet de continuer, une mauvaise herbe termine la journée, une amanite fait perdre la partie.",
       "Ensuite, c'est à son tour de donner un indice. Trouvez les 15 fleurs avant la fin des 9 jours.",
       `🌙 Il reste des fleurs après le jour 9${nb}? Mort subite${nb}: plus d'indices, chacun choisit les dernières fleurs de l'autre, et la moindre erreur fait perdre.`,
     ],
   },
-  waiting: {
-    title: "En attente de ton partenaire jardinier",
-    body: "Envoie-lui ce lien. La partie commence dès qu'il ou elle l'ouvre.",
+  lobby: {
+    title: "Préparation du jardin",
+    invite: `Envoie ce lien à ton partenaire jardinier${nb}:`,
     copy: "Copier le lien",
     copied: "Copié",
     code: "Code du jardin",
-    words: (language) => `Mots${nb}: ${language.toLowerCase()}`,
+    gardeners: "Jardiniers",
+    host: "hôte",
+    you: "toi",
+    ready: "prêt",
+    notReady: "pas encore prêt",
+    away: "absent",
+    emptySeat: "En attente d'un jardinier…",
+    noNickname: "choisit un pseudo…",
+    setup: "Réglages de la partie",
+    words: "Mots",
+    wordsHint: "La langue des cartes et des indices.",
+    wordsChosen: (language) => `Mots${nb}: ${language.toLowerCase()}`,
+    nickname: "Ton pseudo",
+    nicknamePlaceholder: "ex. Rosa",
+    readyButton: "Je suis prêt",
+    notReadyButton: "Pas prêt",
+    start: "Lancer la partie",
+    waitJoin: "En attente de ton partenaire jardinier.",
+    waitReady: (p) => `En attente que ${p.name} soit prêt.`,
+    waitHost: (p) => `En attente que ${p.name} lance la partie.`,
+    youAreReady: "Tu es prêt.",
+    needNickname: "Choisis d'abord un pseudo.",
   },
   room: { opening: "Ouverture du portail du jardin…", back: "Retour au portail", reconnecting: "Reconnexion…" },
   status: {
@@ -260,8 +348,19 @@ const fr: Messages = {
     weedOnYourSide: "choisie comme mauvaise herbe de ton côté",
     weedOnTheirSide: (p) => `choisie comme mauvaise herbe du côté ${p.of}`,
     onTheirSide: (kind, p) => `${kind} du côté ${p.of}`,
+    maybe: "marquée comme possible",
+    target: "choisie pour ton indice",
+    pick: (word) => `Choisir ${word}`,
+    linked: (clues) => `ton indice${nb}: ${clues}`,
   },
-  clueForm: { clue: "Indice", placeholder: "un mot", for: "Pour", give: "Donner l'indice" },
+  clueForm: {
+    clue: "Indice",
+    placeholder: "un mot",
+    for: "Pour",
+    give: "Donner l'indice",
+    tapFlowers: "Touche les 🌸 fleurs du plateau que ton indice désigne.",
+    targets: (words, n) => `${words} (${n})`,
+  },
   turn: {
     won: (d) => `Le jardin est en pleine floraison${nb}! ${d} ${plural(d, "jour", "jours")} d'avance.`,
     lostAmanita: "Une amanite a empoisonné le jardin. 🍄",
@@ -291,19 +390,19 @@ const fr: Messages = {
     keepGoing: `Continue tant que tu trouves des fleurs${nb}; une mauvaise herbe termine la journée.`,
     picksLeft: (n) => `Tu peux encore choisir ${n} ${plural(n, "carte", "cartes")} aujourd'hui.`,
     stop: "S'arrêter pour aujourd'hui",
+    tapToMark: "Touche une carte pour la marquer ✓ comme possible, puis appuie sur 👆 pour la choisir.",
     thinking: (p) => `${p.Name} réfléchit à un indice…`,
     picking: (p, word, count) => `${p.Name} choisit des cartes pour «${nb}${word}${nb}» ${count}…`,
   },
   log: {
     title: "Journal du jardin",
     day: "Jour",
-    clue: (byYou, p, clue) => `${byYou ? "Toi" : p.Name}${nb}: ${clue}`,
+    clue: (by, clue, targets) => `${by.Name}${nb}: ${clue}${targets ? ` pour ${targets}` : ""}`,
     bloomed: (word) => `🌸 ${word} a éclos`,
-    weed: (word, yours, p) => `🌿 ${word} était une mauvaise herbe ${yours ? "de ton côté" : `du côté ${p.of}`}`,
-    amanita: (word, yours, p) => `🍄 ${word} était une amanite ${yours ? "de ton côté" : `du côté ${p.of}`}${nb}!`,
-    stopped: (byYou, p) => (byYou ? "Tu as mis fin à la journée" : `${p.Name} a mis fin à la journée`),
-    passed: (byYou, p) =>
-      byYou ? `Tu as laissé ${p.name} donner le premier indice` : `${p.Name} t'a laissé donner le premier indice`,
+    weed: (word, side) => `🌿 ${word} était une mauvaise herbe du côté ${side.of}`,
+    amanita: (word, side) => `🍄 ${word} était une amanite du côté ${side.of}${nb}!`,
+    stopped: (by) => `${by.Name} a mis fin à la journée`,
+    passed: (by, to) => `${by.Name} a laissé ${to.name} donner le premier indice`,
     suddenDeath: `🌙 Mort subite${nb}: plus d'indices, la moindre erreur fait perdre`,
     won: "🌼 Toutes les fleurs ont éclos",
     lostAmanita: "Le jardin a été empoisonné",

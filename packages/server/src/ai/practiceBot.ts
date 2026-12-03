@@ -1,5 +1,5 @@
-import { type Clue, type GameView, type Language, type Rng, validateClue } from "@clueflower/shared";
-import type { AiGardener } from "./types.js";
+import { type GameView, type Language, type Rng, validateClue } from "@clueflower/shared";
+import type { AiClue, AiGardener } from "./types.js";
 
 const CLUE_WORDS: Record<Language, string[]> = {
   en: ["garden", "bloom", "petal", "sprout", "meadow", "blossom", "seedling", "orchard"],
@@ -13,10 +13,12 @@ const CLUE_WORDS: Record<Language, string[]> = {
 export function createPracticeBot(rng: Rng = Math.random): AiGardener {
   return {
     kind: "practice",
-    async giveClue(view: GameView): Promise<Clue> {
+    async giveClue(view: GameView): Promise<AiClue> {
+      const target = view.cards.findIndex((c) => c.yours === "flower" && !c.bloomed);
       for (const word of CLUE_WORDS[view.language]) {
-        const clue = { word, count: 1 };
-        if (validateClue(view.cards, view.yourFlowersLeft, clue) === null) return clue;
+        if (target >= 0 && validateClue(view.cards, view.yourFlowersLeft, { word, count: 1 }) === null) {
+          return { word, targets: [target] };
+        }
       }
       throw new Error("The practice bot found no legal clue.");
     },

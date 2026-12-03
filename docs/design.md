@@ -44,15 +44,17 @@ The two sides overlap, and a card's kind on your side is a hint about your partn
 
 So there are 15 flowers to find in all (9 per side, 3 shared).
 
+**Before each game** the room is in its lobby. Every Gardener picks a nickname (shown on the board and in the journal), the host (the Gardener who opened the room) sets up the game, which today means its language, the other Gardener presses **Ready**, and the host presses **Start**. In Solo, Claude is always ready. Changing the language asks the other Gardener to confirm again. After a game, **Play again** returns everyone to the lobby with the same nicknames and settings.
+
 A turn (one "day"):
 
 1. On day 1, whoever has a good clue first gives it (or hands the first clue to their partner). After that the Gardeners alternate.
-2. The Clue Giver gives one word and a number, for example *petal 3*, pointing to flowers on their own side. The word may not be on the board, or contain or be contained in a board word that has not bloomed. The number is at most their flowers left.
-3. The Seeker picks cards one at a time, judged by the **Clue Giver's** side. They must pick at least one. A flower blooms and they may keep going, with no limit; they may stop whenever they like.
+2. The Clue Giver types one word and taps the flowers on their own side that it is for, for example *petal* for ROSE, TULIP and DAISY. The Seeker sees *petal 3*: the number is how many flowers were tapped. The word may not be on the board, or contain or be contained in a board word that has not bloomed. The chosen cards (the clue's **targets**) stay secret from the Seeker until the game ends; the Clue Giver sees a small tag with the clue on each of them.
+3. The Seeker picks cards one at a time, judged by the **Clue Giver's** side. Tapping a card marks it ✓ as a maybe (tap again to unmark); only the 👆 button on a marked card picks it. They must pick at least one. A flower blooms and they may keep going, with no limit; they may stop whenever they like.
 4. A weed ends the turn. The card stays in play for the other direction (it may be a flower on the other side), but cannot be picked again for the same Clue Giver. An Amanita ends the game.
 5. The day ends and the other Gardener gives the next clue. Once all of one Gardener's flowers have bloomed, they have nothing left to clue, so their partner gives every remaining clue.
 
-The Gardeners win when all 15 flowers have bloomed, and lose on an Amanita. The score is the number of days left over.
+The Gardeners win when all 15 flowers have bloomed, and lose on an Amanita. The score is the number of days left over. Once the game is over, the journal shows what each clue was meant for, for example *Rosa: PETAL 3 for rose, tulip, daisy*.
 
 **Sudden death.** If the 9th day ends with flowers left, no more clues can be given. Either Gardener may pick, in any order, the cards they believe are flowers on their partner's side. Each pick is judged by the partner's side: a flower blooms, and any weed or Amanita loses the game at once (hit points do not help). Finding the last flower wins with 0 days to spare. A Gardener who has found all of their partner's flowers has nothing left to pick. In Solo, Claude picks its cards by itself while the human picks theirs; the order does not change who must find which flowers.
 
@@ -115,7 +117,8 @@ clueflower/
 
 - `POST /api/rooms` creates a room; `GET /api/rooms/:code/ws?playerId=…` opens the room's WebSocket.
 - Each player gets an id saved in the browser, so a refresh or a dropped connection rejoins the same seat.
-- A room link like `/?room=K7QF` invites the second Gardener.
+- A room link like `/?room=K7QF` invites the second Gardener. Joining seats them in the lobby; the game starts when the host presses Start (`RoomLogic.setProfile`, `setup`, `start`, `toLobby`).
+- Each browser keeps the nickname, the last game language and the interface language in `localStorage`, so the next room starts with them.
 - Rooms nobody has touched for a day are deleted by a Durable Object alarm.
 - Branch previews get their own `previews` block in `wrangler.jsonc` (bindings and vars are not inherited) and always use the practice bot.
 - Rooms deal their words in the room's language; see [Languages](#languages).
@@ -126,8 +129,8 @@ clueflower/
 The rules are pure functions in `packages/shared`: no network, no clock, no randomness except a seeded generator passed in. That makes them easy to test and lets the client reuse them, for example to check a clue before sending it.
 
 - `createGame(rules, language, rng)` deals a board from that language's word list, plus both sides of the key.
-- `applyAction(state, seat, action)` returns the next state or a `Problem` (an error code, see [Languages](#languages)). Seats are `"a"` and `"b"`; the engine checks that the seat may act. Actions: `giveClue`, `guess`, `endGuessing`, and `pass` (hand the first clue to the partner).
-- `viewFor(state, seat)` returns what one player may see: their own side of the key, plus the partner's kinds only where a pick revealed them. Both sides are shown once the game ends.
+- `applyAction(state, seat, action)` returns the next state or a `Problem` (an error code, see [Languages](#languages)). Seats are `"a"` and `"b"`; the engine checks that the seat may act. Actions: `giveClue` (a word and its target cards; the number is their count), `guess`, `endGuessing`, and `pass` (hand the first clue to the partner).
+- `viewFor(state, seat)` returns what one player may see: their own side of the key, plus the partner's kinds only where a pick revealed them, and the targets of their own clues only. Both sides and every clue's targets are shown once the game ends.
 
 Every tunable number lives in one `RulesConfig` object:
 
@@ -153,7 +156,7 @@ Two separate languages:
 
 | | Chosen | Applies to | Stored |
 | --- | --- | --- | --- |
-| **Game language** | On the home page, when the room is created | The card words and the clues, for both Gardeners and every rematch in the room | `RoomState.language` and `GameState.language` |
+| **Game language** | By the host in the room's lobby, before each game (starting from their last choice) | The card words and the clues, for both Gardeners | `RoomState.language` and `GameState.language` |
 | **Interface language** | The EN / FR switch in the header, at any time | Everything else on one player's screen: buttons, rules, log, errors | The player's browser (`localStorage`), defaulting to the browser's language |
 
 So two friends can play a French game while one reads the interface in English. Switching the interface mid-game changes no words on the board.
@@ -174,17 +177,17 @@ Adding a language means a word list, a `problems.ts` text block, a `Messages` ob
 In Solo mode Claude is the other Gardener (seat `b`), called from the room's Durable Object through the Claude API. It is a partner, not an opponent. It only ever receives its own view: its side of the key, never the human's.
 
 - **On day 1** it waits: the human gives the first clue or hands it over.
-- **Giving a clue**, it receives its side of the key (flowers, weeds and Amanitas still in play) and returns `{ clue, count, targets }`.
+- **Giving a clue**, it receives its side of the key (flowers, weeds and Amanitas still in play) and its earlier clues with their targets, and returns `{ clue, targets }`; the number is the count of targets. The prompt walks it through checking every weed and Amanita against the clue before answering, and prefers a precise clue for 1 or 2 over a vague one for 3 or more.
 - **Picking**, it receives the clue, its own side of the key and the overlap table, since a card's kind on its side hints at the human's (an Amanita on its side is the riskiest pick). It returns an ordered list of picks; the room plays them one at a time and stops when the turn ends. If the day then passes to the AI, it gives the next clue straight away.
 - **In sudden death**, it receives every clue of the game and the number of the human's flowers left, and returns exactly that many picks, most confident first. It asks again if picks are still needed.
-- Answers come back as JSON matching a schema (structured outputs), checked again by the rules engine. An illegal clue, such as a word on the board, triggers one retry, then the practice bot.
-- Models: Claude Sonnet 5.5 gives clues (the hard job: one word that links several flowers and stays clear of the Amanita), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
-- Server-side refusal fallbacks are on for models that support them (Sonnet, Opus), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
+- Answers come back as JSON matching a schema (structured outputs), checked again by the rules engine. An illegal clue, such as a word on the board or a target that is not one of its flowers, triggers one retry, then the practice bot. Nicknames are never sent to Claude.
+- Models: Claude Opus 5.5 gives clues (the hard job: one word that links several flowers and stays clear of every weed and Amanita; Sonnet 5.5 often led players to weeds in playtests), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
+- Server-side refusal fallbacks are on for models that support them (Opus, Sonnet), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
 - Without an API key, or when the API fails, a simple practice bot plays and the players see why.
 
 **API access.** A Claude.ai Pro or Max subscription cannot be used by an app. The game needs a Claude API account at console.anthropic.com, billed per use. The key is a Worker secret (`wrangler secret put ANTHROPIC_API_KEY`), and locally lives in `.dev.vars` at the repo root.
 
-**Cost.** A move sends about 1,500 tokens in and gets a few hundred to a few thousand tokens of thinking and answer back (thinking is billed as output). A clue from Sonnet 5.5 ($2 / $10 per million input / output tokens) costs one to three cents; a guess from Haiku 5.5 ($0.10 / $0.50) about a tenth of a cent. A full Solo game is roughly 6 to 12 moves.
+**Cost.** A move sends about 1,500 tokens in and gets a few hundred to a few thousand tokens of thinking and answer back (thinking is billed as output). A clue from Opus 5.5 ($4 / $20 per million input / output tokens) costs two to six cents; a guess from Haiku 5.5 ($0.10 / $0.50) about a tenth of a cent. A full Solo game is roughly 6 to 12 moves.
 
 **Budgets.** Spending is capped in three layers:
 
@@ -222,6 +225,6 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 - [ ] Is 9 days right for 15 flowers? Tune after the first playtests.
 - [ ] Which language next, if any? Should the French list avoid words that are nearly the same in English?
 - [ ] Accounts and saved stats, or anonymous rooms only?
-- [ ] Are Sonnet (clues) and Haiku (guesses) good enough, and which effort levels feel best?
+- [ ] Are Opus (clues) and Haiku (guesses) good enough, and does `high` effort for clues pay off?
 - [ ] Are the default AI budgets right once real costs are known?
 - [ ] Art direction for the cards: illustrated, photographic, or minimal icons?

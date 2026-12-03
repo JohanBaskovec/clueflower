@@ -3,23 +3,22 @@ import { type FormEvent, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 
-export function ClueForm({ game }: { game: GameView }) {
+/** The clue word is typed; its number is the flowers tapped on the board (`targets`). */
+export function ClueForm({ game, targets }: { game: GameView; targets: readonly number[] }) {
   const connection = useConnection();
   const { t, describe } = useI18n();
   const remaining = game.yourFlowersLeft;
   const [word, setWord] = useState("");
-  const [chosenCount, setCount] = useState(2);
-  const count = Math.max(1, Math.min(chosenCount, remaining));
   const [error, setError] = useState<Problem | null>(null);
   const [sending, setSending] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const clue = { word: word.trim(), count };
-    const problem = validateClue(game.cards, remaining, clue);
+    const clue = { word: word.trim(), count: targets.length };
+    const problem = targets.length === 0 ? { code: "clueNoTargets" as const } : validateClue(game.cards, remaining, clue);
     if (problem) return setError(problem);
     setSending(true);
-    const serverError = await connection.sendAction({ type: "giveClue", ...clue });
+    const serverError = await connection.sendAction({ type: "giveClue", word: clue.word, targets: [...targets] });
     setSending(false);
     setError(serverError);
     if (!serverError) setWord("");
@@ -38,15 +37,17 @@ export function ClueForm({ game }: { game: GameView }) {
           autoFocus
         />
       </label>
-      <label>
-        {t.clueForm.for}
-        <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
-          {Array.from({ length: remaining }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" className="primary" disabled={sending || !word.trim()}>
+      <p className="clue-targets" aria-live="polite">
+        <span className="muted">{t.clueForm.for}</span>{" "}
+        {targets.length === 0 ? (
+          <span className="muted">{t.clueForm.tapFlowers}</span>
+        ) : (
+          <strong lang={game.language}>
+            {t.clueForm.targets(targets.map((i) => game.cards[i]?.word ?? "").join(", "), targets.length)}
+          </strong>
+        )}
+      </p>
+      <button type="submit" className="primary" disabled={sending || !word.trim() || targets.length === 0}>
         {t.clueForm.give}
       </button>
       {error && <p className="error">{describe(error)}</p>}

@@ -42,7 +42,17 @@ export type Phase = "clue" | "guess" | "suddenDeath" | "won" | "lost";
 export type LossReason = "amanita" | "outOfDays" | "suddenDeath";
 
 export type GameEvent =
-  | { type: "clue"; day: number; by: Seat; clue: Clue }
+  | {
+      type: "clue";
+      day: number;
+      by: Seat;
+      clue: Clue;
+      /**
+       * The cards the clue giver meant (their own flowers). Hidden from the
+       * partner until the game ends. Missing in games saved before targets.
+       */
+      targets?: number[];
+    }
   /** `side` is the clue giver: `kind` is the card's kind on their side of the key. */
   | { type: "reveal"; day: number; index: number; word: string; side: Seat; kind: CardKind }
   | { type: "endGuessing"; day: number; by: Seat }
@@ -76,7 +86,8 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: "giveClue"; word: string; count: number }
+  /** The clue's number is the count of `targets`: the giver's own flowers it points to. */
+  | { type: "giveClue"; word: string; targets: number[] }
   | { type: "guess"; index: number }
   | { type: "endGuessing" }
   /** Day 1 only: let the partner give the first clue. */

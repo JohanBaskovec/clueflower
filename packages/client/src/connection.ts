@@ -2,6 +2,7 @@ import {
   type Action,
   type ClientMessage,
   FATAL_CLOSE_CODES,
+  type Language,
   type Problem,
   problem,
   type RoomView,
@@ -74,8 +75,24 @@ export class RoomConnection {
     return this.request((id) => ({ type: "action", id, action }));
   }
 
-  requestRematch(): Promise<Problem | null> {
-    return this.request((id) => ({ type: "rematch", id }));
+  /** Lobby: your nickname and whether you are ready. */
+  setProfile(nickname: string, ready: boolean): Promise<Problem | null> {
+    return this.request((id) => ({ type: "profile", id, nickname, ready }));
+  }
+
+  /** Lobby, host only. */
+  setup(language: Language): Promise<Problem | null> {
+    return this.request((id) => ({ type: "setup", id, language }));
+  }
+
+  /** Lobby, host only. */
+  start(): Promise<Problem | null> {
+    return this.request((id) => ({ type: "start", id }));
+  }
+
+  /** After a game: back to the lobby. */
+  toLobby(): Promise<Problem | null> {
+    return this.request((id) => ({ type: "toLobby", id }));
   }
 
   private request(build: (id: number) => ClientMessage): Promise<Problem | null> {

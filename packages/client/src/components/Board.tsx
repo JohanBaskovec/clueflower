@@ -1,4 +1,4 @@
-import { type CardKind, type CardView, canPickFor, canPickNow, type GameView, type Problem } from "@clueflower/shared";
+import { type CardKind, type CardView, canPickFor, type GameView, type Problem } from "@clueflower/shared";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import type { Messages, Name } from "../i18n/messages.js";
@@ -29,18 +29,45 @@ function artByCard(game: GameView): Map<number, string> {
   return new Map(bloomed.slice(0, CARD_ART.length).map((index, i) => [index, CARD_ART[i] as string]));
 }
 
+/**
+ * What tapping a card does: "target" while you give a clue (choose the
+ * flowers it is for), "pick" while you pick (mark a maybe, then press 👆).
+ */
+export type BoardMode = "target" | "pick" | "none";
+
+/** Whether a card can be tapped in this mode. */
+export function canTap(card: CardView, mode: BoardMode): boolean {
+  if (mode === "target") return card.yours === "flower" && !card.bloomed;
+  if (mode === "pick") return canPickFor(card, true);
+  return false;
+}
+
+/** Card index → your clues meant for it (the view only has your own targets during a game). */
+function yourCluesByCard(game: GameView): Map<number, string[]> {
+  const clues = new Map<number, string[]>();
+  for (const event of game.log) {
+    if (event.type !== "clue" || event.by !== game.you) continue;
+    for (const index of event.targets ?? []) clues.set(index, [...(clues.get(index) ?? []), event.clue.word]);
+  }
+  return clues;
+}
+
 interface Props {
   game: GameView;
   partner: Name;
+  mode: BoardMode;
+  /** Targets of the clue being written, or cards marked as maybe. */
+  marked: readonly number[];
+  onToggle: (index: number) => void;
 }
 
-export function Board({ game, partner }: Props) {
+export function Board({ game, partner, mode, marked, onToggle }: Props) {
   const connection = useConnection();
   const { t, describe } = useI18n();
   const [error, setError] = useState<Problem | null>(null);
   const columns = Math.ceil(Math.sqrt(game.cards.length));
-  const picking = canPickNow(game);
   const art = artByCard(game);
+  const clues = yourCluesByCard(game);
 
   // Load the next pictures in line early, so a card shows its picture as soon as it blooms.
   useEffect(() => {
@@ -54,21 +81,28 @@ export function Board({ game, partner }: Props) {
   return (
     <>
       <div
-        className="board"
+        className={`board mode-${mode}`}
         lang={game.language}
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
-        {game.cards.map((card, index) => (
-          <CardTile
-            key={`${card.word}-${index}`}
-            card={card}
-            partner={partner}
-            t={t}
-            art={card.bloomed ? art.get(index) : undefined}
-            clickable={picking && canPickFor(card, true)}
-            onPick={() => pick(index)}
-          />
-        ))}
+        {game.cards.map((card, index) => {
+          const tappable = canTap(card, mode);
+          return (
+            <CardTile
+              key={`${card.word}-${index}`}
+              card={card}
+              partner={partner}
+              t={t}
+              art={card.bloomed ? art.get(index) : undefined}
+              clues={clues.get(index) ?? []}
+              mode={mode}
+              clickable={tappable}
+              marked={tappable && marked.includes(index)}
+              onTap={() => onToggle(index)}
+              onPick={() => pick(index)}
+            />
+          );
+        })}
       </div>
       <p className="board-legend muted">{t.board.legend(partner)}</p>
       {error && <p className="error">{describe(error)}</p>}
@@ -82,17 +116,23 @@ interface CardTileProps {
   t: Messages;
   /** Picture for a bloomed card, if it has one. */
   art: string | undefined;
+  /** Your clues meant for this card. */
+  clues: string[];
+  mode: BoardMode;
   clickable: boolean;
+  marked: boolean;
+  onTap: () => void;
   onPick: () => void;
 }
 
-function CardTile({ card, partner, t, art, clickable, onPick }: CardTileProps) {
+function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap, onPick }: CardTileProps) {
   const poisoned =
     (card.pickedForYou && card.yours === "amanita") || (card.pickedForThem && card.theirs === "amanita");
   const classes = ["card", `mine-${card.yours}`];
   if (card.bloomed) classes.push("bloomed");
   else if (poisoned) classes.push("poisoned");
   if (clickable) classes.push("clickable");
+  if (marked) classes.push("marked");
   if (art) classes.push("with-art");
 
   const label = [
@@ -101,34 +141,48 @@ function CardTile({ card, partner, t, art, clickable, onPick }: CardTileProps) {
     card.pickedForYou && !card.bloomed ? t.board.weedOnYourSide : null,
     card.pickedForThem && !card.bloomed ? t.board.weedOnTheirSide(partner) : null,
     card.theirs && !card.pickedForThem ? t.board.onTheirSide(t.kinds[card.theirs], partner) : null,
+    clues.length ? t.board.linked(clues.join(", ")) : null,
+    marked ? (mode === "target" ? t.board.target : t.board.maybe) : null,
   ]
     .filter(Boolean)
     .join(", ");
 
   const icon = card.bloomed ? KIND_ICON.flower : poisoned ? KIND_ICON.amanita : KIND_ICON[card.yours];
   return (
-    <button
-      type="button"
-      className={classes.join(" ")}
-      disabled={!clickable}
-      onClick={onPick}
-      aria-label={label}
-      style={art ? { backgroundImage: `url(${art})` } : undefined}
-      title={art ? card.word : undefined}
-    >
-      <span className="card-icon" aria-hidden="true">{icon}</span>
-      <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
-        {card.word}
-      </span>
-      {!card.bloomed && card.pickedForYou && card.yours === "weed" && (
-        <span className="badge weed-you" aria-hidden="true">🌿</span>
+    <div className="card-cell">
+      <button
+        type="button"
+        className={classes.join(" ")}
+        disabled={!clickable}
+        onClick={onTap}
+        aria-label={label}
+        aria-pressed={clickable ? marked : undefined}
+        style={art ? { backgroundImage: `url(${art})` } : undefined}
+        title={art ? card.word : undefined}
+      >
+        <span className="card-icon" aria-hidden="true">{icon}</span>
+        <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
+          {card.word}
+        </span>
+        {marked && <span className="badge tick" aria-hidden="true">✓</span>}
+        {clues.length > 0 && (
+          <span className="clue-tag" aria-hidden="true">{clues.join(" · ")}</span>
+        )}
+        {!card.bloomed && card.pickedForYou && card.yours === "weed" && (
+          <span className="badge weed-you" aria-hidden="true">🌿</span>
+        )}
+        {!card.bloomed && card.pickedForThem && card.theirs === "weed" && (
+          <span className="badge weed-them" aria-hidden="true">🌿</span>
+        )}
+        {!card.bloomed && card.theirs && !card.pickedForThem && (
+          <span className="badge theirs" aria-hidden="true">{KIND_ICON[card.theirs]}</span>
+        )}
+      </button>
+      {marked && mode === "pick" && (
+        <button type="button" className="pick-button" onClick={onPick} aria-label={t.board.pick(card.word)} title={t.board.pick(card.word)}>
+          👆
+        </button>
       )}
-      {!card.bloomed && card.pickedForThem && card.theirs === "weed" && (
-        <span className="badge weed-them" aria-hidden="true">🌿</span>
-      )}
-      {!card.bloomed && card.theirs && !card.pickedForThem && (
-        <span className="badge theirs" aria-hidden="true">{KIND_ICON[card.theirs]}</span>
-      )}
-    </button>
+    </div>
   );
 }

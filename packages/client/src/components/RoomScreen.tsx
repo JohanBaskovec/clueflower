@@ -1,15 +1,15 @@
-import type { Problem, RoomView } from "@clueflower/shared";
+import { canPickNow, type GameView, type Problem, type RoomView } from "@clueflower/shared";
 import { useEffect, useState } from "react";
 import { type ConnectionStatus, RoomConnection } from "../connection.js";
 import { ConnectionContext } from "../ConnectionContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { partnerName } from "../names.js";
 import { getPlayerId } from "../player.js";
-import { Board } from "./Board.js";
+import { Board, type BoardMode, canTap } from "./Board.js";
 import { GardenLog } from "./GardenLog.js";
+import { Lobby } from "./Lobby.js";
 import { StatusBar } from "./StatusBar.js";
 import { TurnPanel } from "./TurnPanel.js";
-import { WaitingRoom } from "./WaitingRoom.js";
 
 interface Props {
   roomId: string;
@@ -49,17 +49,41 @@ export function RoomScreen({ roomId, onLeave }: Props) {
     <ConnectionContext.Provider value={connection}>
       <section className="room">
         {status === "reconnecting" && <p className="banner warning">{t.room.reconnecting}</p>}
-        {!game ? (
-          <WaitingRoom room={room} />
-        ) : (
-          <>
-            <StatusBar room={room} game={game} />
-            <Board game={game} partner={partnerName(room, t)} />
-            <TurnPanel room={room} game={game} />
-            <GardenLog room={room} game={game} />
-          </>
-        )}
+        {game ? <GameScreen room={room} game={game} /> : <Lobby room={room} />}
       </section>
     </ConnectionContext.Provider>
+  );
+}
+
+/** What tapping a card does for you right now. */
+function boardMode(game: GameView): BoardMode {
+  const yourClue = game.phase === "clue" && (game.clueGiver === null || game.clueGiver === game.you);
+  if (yourClue && game.yourFlowersLeft > 0) return "target";
+  return canPickNow(game) ? "pick" : "none";
+}
+
+function GameScreen({ room, game }: { room: RoomView; game: GameView }) {
+  const { t } = useI18n();
+  const mode = boardMode(game);
+  // Marks (clue targets or maybes) last for one turn of one kind.
+  const turn = `${game.day}|${game.phase}|${game.clueGiver}|${mode}`;
+  const [selection, setSelection] = useState<{ turn: string; cards: number[] }>({ turn: "", cards: [] });
+  const marked = (selection.turn === turn ? selection.cards : []).filter((i) => {
+    const card = game.cards[i];
+    return card !== undefined && canTap(card, mode);
+  });
+  const toggle = (index: number) =>
+    setSelection({
+      turn,
+      cards: marked.includes(index) ? marked.filter((i) => i !== index) : [...marked, index],
+    });
+
+  return (
+    <>
+      <StatusBar room={room} game={game} />
+      <Board game={game} partner={partnerName(room, t)} mode={mode} marked={marked} onToggle={toggle} />
+      <TurnPanel room={room} game={game} targets={mode === "target" ? marked : []} />
+      <GardenLog room={room} game={game} />
+    </>
   );
 }

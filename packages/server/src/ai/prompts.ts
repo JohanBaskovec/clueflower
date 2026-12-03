@@ -38,7 +38,7 @@ function status(view: GameView): string {
 }
 
 /** Earlier clues and what was picked for each, oldest first. */
-function history(log: GameEvent[], you: Seat): string {
+function history(log: GameEvent[], you: Seat, cards: readonly CardView[]): string {
   const who = (seat: Seat) => (seat === you ? "You" : "Your partner");
   const rounds: string[] = [];
   let current: string | null = null;
@@ -49,7 +49,11 @@ function history(log: GameEvent[], you: Seat): string {
   for (const event of log) {
     if (event.type === "clue") {
       flush();
-      current = `Day ${event.day}, ${who(event.by)}: "${event.clue.word}" ${event.clue.count}`;
+      const meant =
+        event.by === you && event.targets?.length
+          ? ` (you meant: ${event.targets.map((i) => cards[i]?.word ?? "?").join(", ")})`
+          : "";
+      current = `Day ${event.day}, ${who(event.by)}: "${event.clue.word}" ${event.clue.count}${meant}`;
       reveals = [];
     } else if (event.type === "reveal") {
       reveals.push(`${event.word} (${event.kind})`);
@@ -86,11 +90,15 @@ Already picked as weeds on your side (your partner knows, so they will not pick 
 Already bloomed (out of play): ${list(bloomed)}
 
 Earlier clues:
-${history(view.log, view.you)}
+${history(view.log, view.you, view.cards)}
 
-Give the best clue for your partner. Link several of your flowers when you can do it safely, but make sure nothing about the clue points toward an Amanita, and weigh how strongly it suggests each weed. A safe clue for 2 beats a risky clue for 4. With few days left, be bolder.
+How to choose:
+1. Pick a candidate clue and the flowers it is for.
+2. Go through every other card still in play, especially your Amanitas and weeds, and ask: if a typical person heard this clue, how strongly would they connect it to this card? Your partner picks the cards that fit the clue best, in that order.
+3. Reject the clue if any Amanita is a natural association, or if any weed fits as well as your weakest target. Either drop that target (and lower the number) or find another clue.
+4. Prefer a clear, precise clue for 1 or 2 flowers over a vague one for 3 or more: a clue that leads to a weed wastes the day, and one that leads to an Amanita loses the game. With few days left, be a little bolder.
 
-Return the clue, its number, and the target flowers you mean (the number of targets should equal the number).`;
+Return the clue and the target flowers it is for, copied exactly from your flowers list. The clue's number is how many targets you list.`;
 }
 
 function describeForSeeker(card: CardView): string {
@@ -118,7 +126,7 @@ Cards you may pick (with what each is on YOUR side): ${list(candidates)}
 Already shown as weeds on your partner's side (cannot be picked for them again): ${list(ruledOut)}
 
 Earlier clues and what was picked:
-${history(view.log.slice(0, Math.max(0, lastClue)), view.you)}
+${history(view.log.slice(0, Math.max(0, lastClue)), view.you, view.cards)}
 
 Current clue from your partner: "${clue?.word}" ${clue?.count}. ${limit}
 
@@ -140,7 +148,7 @@ Cards you may pick (with what each is on YOUR side): ${list(candidates)}
 Already shown as weeds on your partner's side: ${list(ruledOut)}
 
 Every clue of the game and what was picked:
-${history(view.log, view.you)}
+${history(view.log, view.you, view.cards)}
 
 Your partner's clues point to their flowers. Think about which of their clues still have flowers nobody found, and which cards fit them.
 

@@ -5,7 +5,7 @@ A cooperative word-association game for the browser. Two Gardeners, each seeing 
 - **Solo**: play with an AI Gardener (Claude) as your partner.
 - **Duo**: share a room link and play with a friend.
 
-Games are in English or French: the word language is picked when a room is created, and each player can switch the interface between English and French at any time.
+Each room opens in a lobby: Gardeners pick nicknames, the host picks the word language (English or French), the other Gardener presses Ready and the host starts. Each player can switch the interface between English and French at any time. Nicknames and languages are remembered for the next game.
 
 Design doc (rules, architecture, roadmap): [docs/design.md](docs/design.md)
 
@@ -68,7 +68,7 @@ Claude API usage is capped in three layers:
 
 3. **Graceful fallback**: when a budget runs out or the API fails, the practice bot plays that move and the players see why.
 
-Claude Sonnet 5.5 gives the clues and Claude Haiku 5.5 picks the cards. A clue costs one to three cents and a guess about a tenth of a cent, so the default daily cap keeps worst-case spend to a few dollars a day. Change each role's model and effort with `AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL` and `AI_SEEKER_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
+Claude Opus 5.5 gives the clues and Claude Haiku 5.5 picks the cards. A clue costs two to six cents and a guess about a tenth of a cent, so the default daily cap of 150 requests keeps worst-case spend under ten dollars a day. Change each role's model and effort with `AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL` and `AI_SEEKER_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
 
 Branch previews (`wrangler preview`, which Workers Builds runs on non-production branches) use the `previews` block in `wrangler.jsonc`. Previews don't inherit bindings or vars, so the block repeats them, and it sets `AI_MODE` to `practice` so previews never call the Claude API.
 

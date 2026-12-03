@@ -39,8 +39,15 @@ export function viewFor(state: GameState, seat: Seat): GameView {
   const partner = partnerOf(seat);
   const over = isGameOver(state);
   const { cards, ...rest } = state;
+  const visible = JSON.parse(JSON.stringify(rest)) as Omit<GameState, "cards">;
+  // What the partner's clues were meant for stays secret until the end.
+  if (!over) {
+    for (const event of visible.log) {
+      if (event.type === "clue" && event.by !== seat) delete event.targets;
+    }
+  }
   return {
-    ...(JSON.parse(JSON.stringify(rest)) as Omit<GameState, "cards">),
+    ...visible,
     you: seat,
     cards: cards.map((card) => ({
       word: card.word,

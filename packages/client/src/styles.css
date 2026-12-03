@@ -76,6 +76,24 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .how-to summary { cursor: pointer; font-weight: 700; }
 .how-to li { margin: 6px 0; }
 
+/* Lobby */
+.lobby h3 { font-size: 1rem; margin: 20px 0 8px; }
+.gardeners { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.gardeners li {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--bg);
+}
+.gardener-name { font-weight: 700; overflow-wrap: anywhere; }
+.gardener-status { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.gardeners li.is-ready .gardener-status { color: var(--leaf-dark); font-weight: 700; }
+.lobby .choice-picker { margin-top: 0; }
+.nickname-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 20px; }
+.nickname-row label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; flex: 1 1 200px; }
+.nickname-row input {
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface); font-weight: 400;
+}
+.lobby-hint:empty { display: none; }
+
 /* Waiting room */
 .share { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
 .share code {
@@ -134,6 +152,35 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .badge.weed-them { right: 3px; }
 .badge.theirs { top: 3px; right: 3px; bottom: auto; background: var(--surface); border-color: var(--line); }
 .board-legend { font-size: 0.85rem; margin: 8px 0 0; }
+
+/* A card and, when marked while picking, its pick button. */
+.card-cell { position: relative; display: grid; min-width: 0; }
+.card-cell > .card { width: 100%; }
+.card.marked { outline: 3px solid var(--leaf); outline-offset: 1px; }
+.badge.tick {
+  top: 3px; left: 3px; bottom: auto;
+  background: var(--leaf); border-color: var(--leaf); color: white; font-weight: 800;
+}
+.pick-button {
+  position: absolute; top: -8px; right: -8px; z-index: 2;
+  width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
+  border-radius: 50%; border: 2px solid var(--surface); background: var(--leaf);
+  font-size: 1.15rem; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: pop 0.15s ease-out;
+}
+.pick-button:hover:not(:disabled) { background: var(--leaf-dark); }
+@keyframes pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+/* Your clue(s) a card was meant for. */
+.clue-tag {
+  position: absolute; top: 3px; left: 50%; transform: translateX(-50%); max-width: 64%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.62em; letter-spacing: 0; line-height: 1.3;
+  background: var(--surface); color: var(--leaf-dark); border: 1px solid var(--leaf);
+  border-radius: 999px; padding: 0 5px;
+}
+.card.bloomed .clue-tag { display: none; }
+
+.clue-targets { flex-basis: 100%; margin: 0; }
 .legend-badge { background: var(--weed-tint); border: 1px solid var(--weed); border-radius: 999px; padding: 0 4px; }
 .or { margin: 12px 0 0; color: var(--muted); }
 
@@ -181,4 +228,7 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   .badge { font-size: 0.7em; padding: 1px 2px; bottom: 1px; }
   .badge.weed-you { left: 1px; }
   .badge.weed-them { right: 1px; }
+  .badge.tick { top: 1px; left: 1px; }
+  .pick-button { width: 30px; height: 30px; top: -6px; right: -6px; font-size: 0.95rem; }
+  .clue-tag { top: 1px; font-size: 0.55em; }
 }

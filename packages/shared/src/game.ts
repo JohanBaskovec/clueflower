@@ -146,7 +146,7 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Resul
   const next = clone(state);
   switch (action.type) {
     case "giveClue":
-      return giveClue(next, seat, { word: action.word.trim(), count: action.count });
+      return giveClue(next, seat, action.word.trim(), action.targets);
     case "guess":
       return guess(next, seat, action.index);
     case "endGuessing":
@@ -156,13 +156,34 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Resul
   }
 }
 
-function giveClue(state: GameState, seat: Seat, clue: Clue): Result<GameState> {
+/**
+ * Checks the cards a clue is meant for: at least one, no repeats, and each
+ * one of the giver's own flowers that has not bloomed.
+ */
+export function validateTargets(
+  cards: readonly { bloomed: boolean }[],
+  isOwnFlower: (index: number) => boolean,
+  targets: readonly number[],
+): Problem | null {
+  if (targets.length === 0) return problem("clueNoTargets");
+  if (new Set(targets).size !== targets.length) return problem("clueTarget");
+  for (const index of targets) {
+    const card = cards[index];
+    if (!Number.isInteger(index) || !card || card.bloomed || !isOwnFlower(index)) return problem("clueTarget");
+  }
+  return null;
+}
+
+function giveClue(state: GameState, seat: Seat, word: string, targets: number[]): Result<GameState> {
   if (state.phase !== "clue") return { ok: false, error: problem("notClueTime") };
   if (state.clueGiver !== null && state.clueGiver !== seat) {
     return { ok: false, error: problem("partnerGivesClue") };
   }
   const flowersLeft = flowersLeftFor(state, seat);
   if (flowersLeft === 0) return { ok: false, error: problem("noFlowersLeft") };
+  const targetError = validateTargets(state.cards, (i) => state.cards[i]?.key[seat] === "flower", targets);
+  if (targetError) return { ok: false, error: targetError };
+  const clue: Clue = { word, count: targets.length };
   const error = validateClue(state.cards, flowersLeft, clue);
   if (error) return { ok: false, error };
 
@@ -171,7 +192,7 @@ function giveClue(state: GameState, seat: Seat, clue: Clue): Result<GameState> {
   state.guessesLeft = state.rules.extraGuesses === null ? null : clue.count + state.rules.extraGuesses;
   state.guessesMade = 0;
   state.phase = "guess";
-  state.log.push({ type: "clue", day: state.day, by: seat, clue });
+  state.log.push({ type: "clue", day: state.day, by: seat, clue, targets: [...targets] });
   return { ok: true, value: state };
 }
 

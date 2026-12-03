@@ -13,6 +13,8 @@ export type ProblemCode =
   | "clueOnBoard"
   | "clueTooClose"
   | "clueCount"
+  | "clueNoTargets"
+  | "clueTarget"
   // Turns
   | "notClueTime"
   | "partnerGivesClue"
@@ -37,6 +39,12 @@ export type ProblemCode =
   | "noFreeCode"
   | "tooManySoloGames"
   | "tooManyRooms"
+  // Lobby
+  | "notHost"
+  | "notInLobby"
+  | "nicknameNeeded"
+  | "partnerMissing"
+  | "partnerNotReady"
   // The AI partner
   | "aiRoomBudget"
   | "aiDailyBudget"
@@ -69,6 +77,8 @@ const TEXTS: Record<Language, Texts> = {
     clueOnBoard: '"{word}" is on the board.',
     clueTooClose: '"{word}" is too close to "{card}", which is on the board.',
     clueCount: "The number must be between 1 and {max}.",
+    clueNoTargets: "Tap the flowers on the board that your clue is for.",
+    clueTarget: "A clue can only point to your own flowers that have not bloomed.",
     notClueTime: "It is not time for a clue.",
     partnerGivesClue: "Your partner gives the clue today.",
     noFlowersLeft: "All your flowers have bloomed already.",
@@ -92,6 +102,11 @@ const TEXTS: Record<Language, Texts> = {
     tooManySoloGames:
       "You have started a lot of games with Claude this hour. Take a short break and try again later.",
     tooManyRooms: "Too many new gardens from your connection this hour. Try again later.",
+    notHost: "Only the Gardener who opened this garden can do that.",
+    notInLobby: "That can only be changed between games.",
+    nicknameNeeded: "Choose a nickname first.",
+    partnerMissing: "Your fellow Gardener has not joined yet.",
+    partnerNotReady: "Your fellow Gardener is not ready yet.",
     aiRoomBudget:
       "This garden has used its share of Claude's help, so the practice bot is playing. Start a new game from the home page to play with Claude again.",
     aiDailyBudget: "Claude has helped as many gardens as it can today, so the practice bot is playing until tomorrow (UTC).",
@@ -112,6 +127,8 @@ const TEXTS: Record<Language, Texts> = {
     clueOnBoard: "« {word} » est sur le plateau.",
     clueTooClose: "« {word} » est trop proche de « {card} », qui est sur le plateau.",
     clueCount: "Le nombre doit être entre 1 et {max}.",
+    clueNoTargets: "Touche les fleurs du plateau que ton indice désigne.",
+    clueTarget: "Un indice ne peut désigner que tes propres fleurs qui n'ont pas encore éclos.",
     notClueTime: "Ce n'est pas le moment de donner un indice.",
     partnerGivesClue: "C'est ton partenaire qui donne l'indice aujourd'hui.",
     noFlowersLeft: "Toutes tes fleurs ont déjà éclos.",
@@ -135,6 +152,11 @@ const TEXTS: Record<Language, Texts> = {
     tooManySoloGames:
       "Tu as lancé beaucoup de parties avec Claude cette heure-ci. Fais une petite pause et réessaie plus tard.",
     tooManyRooms: "Trop de nouveaux jardins depuis ta connexion cette heure-ci. Réessaie plus tard.",
+    notHost: "Seul le jardinier qui a ouvert ce jardin peut faire cela.",
+    notInLobby: "Cela ne peut être changé qu'entre deux parties.",
+    nicknameNeeded: "Choisis d'abord un pseudo.",
+    partnerMissing: "Ton partenaire jardinier n'est pas encore arrivé.",
+    partnerNotReady: "Ton partenaire jardinier n'est pas encore prêt.",
     aiRoomBudget:
       "Ce jardin a utilisé sa part de l'aide de Claude, donc le robot d'entraînement joue. Lance une nouvelle partie depuis l'accueil pour rejouer avec Claude.",
     aiDailyBudget:
