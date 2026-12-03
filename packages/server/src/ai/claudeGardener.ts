@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { type GameView, normalizeWord, problemText, validateClue } from "@clueflower/shared";
+import { canPickCard, type GameView, normalizeWord, problemText, validateClue } from "@clueflower/shared";
 import { z } from "zod";
 import type { ModelChoice } from "../env.js";
 import { clueGiverPrompt, SYSTEM_PROMPT, seekerPrompt } from "./prompts.js";
@@ -125,7 +125,7 @@ export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener
       const indexes: number[] = [];
       for (const word of answer.guesses) {
         const index = view.cards.findIndex(
-          (c) => !c.bloomed && !c.pickedForThem && normalizeWord(c.word) === normalizeWord(word),
+          (c, i) => canPickCard(view, i) && normalizeWord(c.word) === normalizeWord(word),
         );
         if (index >= 0 && !indexes.includes(index)) indexes.push(index);
       }

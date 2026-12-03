@@ -47,6 +47,11 @@ export interface RoomView {
   /** null in the lobby, before each game. */
   game: GameView | null;
   ai: { kind: "claude" | "practice"; thinking: boolean; error: Problem | null } | null;
+  /**
+   * The cards your partner has marked as maybes while they pick, shown live.
+   * Empty unless your partner is picking. (Clue targets are never shared.)
+   */
+  partnerMarks: number[];
 }
 
 export interface CreateRoomRequest {
@@ -68,6 +73,8 @@ export type ClientMessage =
   | { type: "setup"; id: number; language: Language }
   /** Lobby, host only: starts the game once everyone is ready. */
   | { type: "start"; id: number }
+  /** While you pick: the cards you marked as maybes, for your partner to see. */
+  | { type: "marks"; id: number; cards: number[] }
   /** After a game: back to the lobby to set up the next one. */
   | { type: "toLobby"; id: number };
 

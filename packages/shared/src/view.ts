@@ -1,4 +1,4 @@
-import { flowersLeftFor } from "./game.js";
+import { flowersLeftFor, ruledOutForPartner } from "./game.js";
 import { type CardKind, type GameState, partnerOf, type Seat } from "./types.js";
 
 export interface CardView {
@@ -70,7 +70,24 @@ export function canPickNow(view: GameView): boolean {
   return false;
 }
 
-/** Cards the guesser may still pick for the given clue giver. */
-export function canPickFor(card: CardView, giverIsPartner: boolean): boolean {
-  return !card.bloomed && !(giverIsPartner ? card.pickedForThem : card.pickedForYou);
+/**
+ * Your Amanitas that cannot be your partner's flower any more, because the
+ * one that was has already bloomed (see `ruledOutForPartner`).
+ */
+export function isRuledOut(view: GameView, index: number): boolean {
+  return ruledOutForPartner(
+    view.rules,
+    view.cards.map((c) => ({ own: c.yours, bloomed: c.bloomed })),
+    index,
+  );
+}
+
+/**
+ * Whether you may pick this card when you pick: every pick is for your
+ * partner, so it must not have bloomed, been picked for them already, or be
+ * ruled out.
+ */
+export function canPickCard(view: GameView, index: number): boolean {
+  const card = view.cards[index];
+  return card !== undefined && !card.bloomed && !card.pickedForThem && !isRuledOut(view, index);
 }

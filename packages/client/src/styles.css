@@ -17,6 +17,8 @@
   --card-weed: #e6d4b5;
   --card-amanita: #1c1c1c;
   --card-bloomed: #3e7a33;
+  /* Your partner's maybes, shown live while they pick. */
+  --partner-mark: #e0a526;
   --error: #b3261e;
   --radius: 12px;
   font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -161,7 +163,7 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   border-radius: 6px; padding: 2px 6px; max-width: calc(100% - 8px);
 }
 .board .card.weed-art.out-of-play .card-word { display: none; }
-.card .tick, .card .clue-tag, .card .dot { z-index: 1; }
+.card .tick, .card .partner-tick, .card .clue-tag, .card .dot { z-index: 1; }
 
 /* An Amanita picked keeps its word on the picture (it stays in play with hit points). */
 .board .card.with-art.show-word .card-word {
@@ -187,6 +189,14 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   position: absolute; top: 3px; left: 3px; line-height: 1; font-size: 0.85em; font-weight: 800;
   background: var(--leaf-dark); color: white; border: 2px solid white; border-radius: 999px; padding: 1px 4px;
 }
+/* Your partner's maybes while they pick: a dashed ring and a tick bottom left. */
+.card.partner-marked:not(.marked) { outline: 3px dashed var(--partner-mark); outline-offset: 2px; }
+.partner-tick {
+  position: absolute; bottom: 3px; left: 3px; line-height: 1; font-size: 0.85em; font-weight: 800;
+  background: var(--partner-mark); color: var(--ink); border: 2px solid white; border-radius: 999px; padding: 1px 4px;
+}
+/* Your Amanitas that cannot be your partner's flower any more: no use picking them. */
+.board .card.ruled-out { opacity: 0.4; }
 .pick-button {
   position: absolute; top: -8px; right: -8px; z-index: 2;
   width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
@@ -233,6 +243,9 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 }
 .clue-form input { width: 14rem; max-width: 100%; }
 .clue-form .error { flex-basis: 100%; }
+/* A clue prepared while your partner plays. */
+.clue-form.draft { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.clue-form .draft-note { flex-basis: 100%; margin: 0; }
 .pulse { display: inline-block; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.25); } }
 
@@ -253,6 +266,7 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   .dot { width: 9px; height: 9px; border-width: 1px; }
   .dot.theirs { top: 2px; right: 2px; }
   .tick { top: 1px; left: 1px; font-size: 0.7em; padding: 0 3px; }
+  .partner-tick { bottom: 1px; left: 1px; font-size: 0.7em; padding: 0 3px; }
   .pick-button { width: 30px; height: 30px; top: -6px; right: -6px; font-size: 0.95rem; }
   .clue-tag { top: 1px; font-size: 0.55em; }
 }

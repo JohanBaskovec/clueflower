@@ -9,6 +9,8 @@ import {
   type GameState,
   isGameOver,
   type Language,
+  partnerOf,
+  type Phase,
   type Problem,
   problem,
   type Result,
@@ -29,6 +31,14 @@ export interface SeatState {
   ready: boolean;
 }
 
+/** Maybes a Gardener marked while picking, stamped with the turn they belong to. */
+export interface SeatMarks {
+  gameNumber: number;
+  day: number;
+  phase: Phase;
+  cards: number[];
+}
+
 /** The creator sits here and hosts: sets up and starts each game. */
 export const HOST: Seat = "a";
 
@@ -45,6 +55,8 @@ export interface RoomState {
   /** Increments with every new game, so a slow AI turn can tell it is stale. */
   gameNumber: number;
   aiError: Problem | null;
+  /** What each Gardener marked as maybes while picking, shown live to their partner. */
+  marks: Record<Seat, SeatMarks | null>;
   /** Claude API requests made by this room so far. */
   aiCalls: number;
   lastActivity: number;
@@ -96,6 +108,7 @@ export function newRoomState(
     game: null,
     gameNumber: 0,
     aiError: null,
+    marks: { a: null, b: null },
     aiCalls: 0,
     lastActivity: now,
   };
@@ -206,6 +219,32 @@ export class RoomLogic {
     return result;
   }
 
+  /** While picking: the cards this Gardener marked as maybes, for their partner to see live. */
+  setMarks(playerId: string, cards: number[]): Result<null> {
+    const game = this.state.game;
+    if (!game) return { ok: false, error: problem("gameNotStarted") };
+    const seat = this.seatOf(playerId);
+    if (!seat) return { ok: false, error: problem("notInRoom") };
+    if (!canPick(game, seat)) return { ok: false, error: problem("notPickTime") };
+    const valid = [...new Set(cards)].filter((i) => Number.isInteger(i) && i >= 0 && i < game.cards.length);
+    this.state.marks[seat] = { gameNumber: this.state.gameNumber, day: game.day, phase: game.phase, cards: valid };
+    this.deps.onChange();
+    return { ok: true, value: null };
+  }
+
+  /** A Gardener's maybes, if they belong to this very turn and the cards can still be picked. */
+  private liveMarks(seat: Seat): number[] {
+    const game = this.state.game;
+    const marks = this.state.marks[seat];
+    if (!game || !marks || !canPick(game, seat)) return [];
+    if (marks.gameNumber !== this.state.gameNumber || marks.day !== game.day || marks.phase !== game.phase) return [];
+    const forSide = partnerOf(seat);
+    return marks.cards.filter((i) => {
+      const card = game.cards[i];
+      return card !== undefined && !card.bloomed && !card.revealed[forSide];
+    });
+  }
+
   viewFor(you: Seat): RoomView {
     const { seats, game } = this.state;
     const hasAi = SEATS.some((s) => seats[s].isAi);
@@ -228,6 +267,7 @@ export class RoomLogic {
       }),
       game: game ? viewFor(game, you) : null,
       ai: hasAi ? { kind: this.deps.ai.kind, thinking: this.aiThinking, error: this.state.aiError } : null,
+      partnerMarks: this.liveMarks(partnerOf(you)),
     };
   }
 

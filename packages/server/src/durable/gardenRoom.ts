@@ -42,6 +42,8 @@ export class GardenRoomObject extends DurableObject<Env> {
           seat.nickname ??= null;
           seat.ready ??= seat.isAi;
         }
+        // Rooms from before live maybes.
+        saved.marks ??= { a: null, b: null };
         this.attach(saved);
       }
     });
@@ -100,7 +102,9 @@ export class GardenRoomObject extends DurableObject<Env> {
             ? this.logic.setup(player, message.language)
             : message.type === "start"
               ? this.logic.start(player)
-              : this.logic.toLobby(player);
+              : message.type === "marks"
+                ? this.logic.setMarks(player, message.cards)
+                : this.logic.toLobby(player);
     this.send(ws, result.ok ? { type: "ack", id: message.id, ok: true } : { type: "ack", id: message.id, ok: false, error: result.error });
     // Resume an AI turn that a restart may have interrupted.
     void this.logic.runAiTurn();

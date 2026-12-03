@@ -1,4 +1,4 @@
-import { type CardView, canPickFor, type GameView, type Problem } from "@clueflower/shared";
+import { type CardView, canPickCard, type GameView, isRuledOut, type Problem } from "@clueflower/shared";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import type { Messages, Name } from "../i18n/messages.js";
@@ -78,9 +78,11 @@ function nextPictures(game: GameView): string[] {
 export type BoardMode = "target" | "pick" | "none";
 
 /** Whether a card can be tapped in this mode. */
-export function canTap(card: CardView, mode: BoardMode): boolean {
+export function canTap(game: GameView, index: number, mode: BoardMode): boolean {
+  const card = game.cards[index];
+  if (!card) return false;
   if (mode === "target") return card.yours === "flower" && !card.bloomed;
-  if (mode === "pick") return canPickFor(card, true);
+  if (mode === "pick") return canPickCard(game, index);
   return false;
 }
 
@@ -100,10 +102,12 @@ interface Props {
   mode: BoardMode;
   /** Targets of the clue being written, or cards marked as maybe. */
   marked: readonly number[];
+  /** Cards your partner has marked as maybes while they pick. */
+  partnerMarks: readonly number[];
   onToggle: (index: number) => void;
 }
 
-export function Board({ game, partner, mode, marked, onToggle }: Props) {
+export function Board({ game, partner, mode, marked, partnerMarks, onToggle }: Props) {
   const connection = useConnection();
   const { t, describe } = useI18n();
   const [error, setError] = useState<Problem | null>(null);
@@ -129,7 +133,7 @@ export function Board({ game, partner, mode, marked, onToggle }: Props) {
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
         {game.cards.map((card, index) => {
-          const tappable = canTap(card, mode);
+          const tappable = canTap(game, index, mode);
           return (
             <CardTile
               key={`${card.word}-${index}`}
@@ -141,6 +145,8 @@ export function Board({ game, partner, mode, marked, onToggle }: Props) {
               mode={mode}
               clickable={tappable}
               marked={tappable && marked.includes(index)}
+              partnerMarked={!card.bloomed && partnerMarks.includes(index)}
+              ruledOut={mode === "pick" && !card.pickedForThem && isRuledOut(game, index)}
               onTap={() => onToggle(index)}
               onPick={() => pick(index)}
             />
@@ -163,11 +169,15 @@ interface CardTileProps {
   mode: BoardMode;
   clickable: boolean;
   marked: boolean;
+  /** Your partner marked it as a maybe (shown live while they pick). */
+  partnerMarked: boolean;
+  /** One of your Amanitas that cannot be your partner's flower any more. */
+  ruledOut: boolean;
   onTap: () => void;
   onPick: () => void;
 }
 
-function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap, onPick }: CardTileProps) {
+function CardTile({ card, partner, t, art, clues, mode, clickable, marked, partnerMarked, ruledOut, onTap, onPick }: CardTileProps) {
   const poisoned =
     (card.pickedForYou && card.yours === "amanita") || (card.pickedForThem && card.theirs === "amanita");
   const classes = ["card", `mine-${card.yours}`];
@@ -175,6 +185,8 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
   else if (poisoned) classes.push("poisoned");
   if (clickable) classes.push("clickable");
   if (marked) classes.push("marked");
+  if (partnerMarked) classes.push("partner-marked");
+  if (ruledOut) classes.push("ruled-out");
   const full = art?.kind === "full" ? art : null;
   if (full) classes.push("with-art");
   if (full?.showWord) classes.push("show-word");
@@ -194,6 +206,8 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
     card.theirs && !card.pickedForThem ? t.board.onTheirSide(t.kinds[card.theirs], partner) : null,
     clues.length ? t.board.linked(clues.join(", ")) : null,
     marked ? (mode === "target" ? t.board.target : t.board.maybe) : null,
+    partnerMarked ? t.board.partnerMaybe(partner) : null,
+    ruledOut ? t.board.ruledOut(partner) : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -217,6 +231,7 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
           {card.word}
         </span>
         {marked && <span className="tick" aria-hidden="true">✓</span>}
+        {partnerMarked && <span className="partner-tick" aria-hidden="true">✓</span>}
         {clues.length > 0 && (
           <span className="clue-tag" aria-hidden="true">{clues.join(" · ")}</span>
         )}

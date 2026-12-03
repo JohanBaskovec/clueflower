@@ -90,6 +90,11 @@ export class RoomConnection {
     return this.request((id) => ({ type: "start", id }));
   }
 
+  /** While you pick: your maybes, shown live to your partner. */
+  setMarks(cards: readonly number[]): Promise<Problem | null> {
+    return this.request((id) => ({ type: "marks", id, cards: [...cards] }));
+  }
+
   /** After a game: back to the lobby. */
   toLobby(): Promise<Problem | null> {
     return this.request((id) => ({ type: "toLobby", id }));

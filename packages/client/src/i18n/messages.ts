@@ -73,6 +73,8 @@ export interface Messages {
     onTheirSide: (kind: string, partner: Name) => string;
     maybe: string;
     target: string;
+    partnerMaybe: (partner: Name) => string;
+    ruledOut: (partner: Name) => string;
     pick: (word: string) => string;
     linked: (clues: string) => string;
   };
@@ -81,6 +83,7 @@ export interface Messages {
     placeholder: string;
     for: string;
     give: string;
+    draft: string;
     targets: (words: string, n: number) => string;
   };
   turn: {
@@ -200,6 +203,8 @@ const en: Messages = {
     onTheirSide: (kind, p) => `${kind} on ${p.of} side`,
     maybe: "marked as maybe",
     target: "chosen for your clue",
+    partnerMaybe: (p) => `marked as maybe by ${p.name}`,
+    ruledOut: (p) => `cannot be a flower on ${p.of} side`,
     pick: (word) => `Pick ${word}`,
     linked: (clues) => `your clue: ${clues}`,
   },
@@ -208,6 +213,7 @@ const en: Messages = {
     placeholder: "one word",
     for: "For",
     give: "Give clue",
+    draft: "Get your next clue ready: you can give it on your turn.",
     targets: (words, n) => `${words} (${n})`,
   },
   turn: {
@@ -322,6 +328,8 @@ const fr: Messages = {
     onTheirSide: (kind, p) => `${kind} du côté ${p.of}`,
     maybe: "marquée comme possible",
     target: "choisie pour ton indice",
+    partnerMaybe: (p) => `marquée comme possible par ${p.name}`,
+    ruledOut: (p) => `ne peut pas être une fleur du côté ${p.of}`,
     pick: (word) => `Choisir ${word}`,
     linked: (clues) => `ton indice${nb}: ${clues}`,
   },
@@ -330,6 +338,7 @@ const fr: Messages = {
     placeholder: "un mot",
     for: "Pour",
     give: "Donner l'indice",
+    draft: `Prépare ton prochain indice${nb}: tu pourras le donner à ton tour.`,
     targets: (words, n) => `${words} (${n})`,
   },
   turn: {

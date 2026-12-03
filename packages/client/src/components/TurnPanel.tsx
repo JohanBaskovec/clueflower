@@ -3,9 +3,10 @@ import { useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 import { partnerName } from "../names.js";
-import { ClueForm } from "./ClueForm.js";
+import { type ClueDraft, ClueForm } from "./ClueForm.js";
 
-export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameView; targets: readonly number[] }) {
+/** `clue` is the clue being written, when you can write one now (or prepare it while your partner plays). */
+export function TurnPanel({ room, game, clue }: { room: RoomView; game: GameView; clue: ClueDraft | null }) {
   const connection = useConnection();
   const { t, describe } = useI18n();
   const [error, setError] = useState<Problem | null>(null);
@@ -63,7 +64,7 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
       <div className="panel turn">
         {aiNote}
         <h2>{t.turn.firstClueTitle}</h2>
-        <ClueForm game={game} targets={targets} />
+        {clue && <ClueForm game={game} clue={clue} />}
         <p className="or">
           {t.turn.or}{" "}
           <button type="button" onClick={() => send({ type: "pass" })}>
@@ -81,7 +82,7 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
         {aiNote}
         <h2>{t.turn.yourClueTitle}</h2>
         {game.partnerDone && <p className="muted">{t.turn.partnerDone(partner)}</p>}
-        <ClueForm game={game} targets={targets} />
+        {clue && <ClueForm game={game} clue={clue} />}
         {errorNote}
       </div>
     );
@@ -116,6 +117,7 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
           ? t.turn.thinking(partner)
           : t.turn.picking(partner, game.clue?.word ?? "", game.clue?.count ?? 0)}
       </p>
+      {clue && <ClueForm game={game} clue={clue} />}
     </div>
   );
 }

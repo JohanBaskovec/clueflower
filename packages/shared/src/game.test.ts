@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   type Action,
   applyAction,
+  canPickCard,
   type CardKind,
   createGame,
   DEFAULT_RULES,
   flowersLeftFor,
   type GameState,
+  isRuledOut,
   type RulesConfig,
   problemText,
   type Seat,
@@ -233,6 +235,31 @@ describe("picking", () => {
     let state = play(newGame({ ...DEFAULT_RULES, hitPoints: 2 }), ["a", clue()]);
     state = play(state, ["b", pick(find(state, "a", "amanita", "weed")[0])]);
     expect(state).toMatchObject({ phase: "clue", hitPoints: 1 });
+  });
+
+  it("rules out the picker's other Amanitas once the one that is their partner's flower has bloomed", () => {
+    let state = play(newGame(), ["a", clue()]);
+    // An Amanita on b's side and a weed on a's: b may pick it while it could still be a's flower.
+    const other = find(state, "a", "weed", "amanita")[0]!;
+    expect(canPickCard(viewFor(state, "b"), other)).toBe(true);
+    // A flower for a and an Amanita for b: the one Amanita of b's that is a flower for a.
+    state = play(state, ["b", pick(find(state, "a", "flower", "amanita")[0])]);
+    expect(state.phase).toBe("guess");
+    const refused = applyAction(state, "b", pick(other));
+    expect(refused.ok || refused.error.code).toBe("amanitaRuledOut");
+    expect(canPickCard(viewFor(state, "b"), other)).toBe(false);
+    // Also the shared Amanita, and also in sudden death.
+    const shared = find(state, "a", "amanita", "amanita")[0]!;
+    expect(isRuledOut(viewFor(state, "b"), shared)).toBe(true);
+    // a's own Amanitas are not affected.
+    expect(isRuledOut(viewFor(state, "a"), find(state, "b", "amanita", "weed")[0]!)).toBe(false);
+  });
+
+  it("rules out Amanitas in sudden death too", () => {
+    let state = weedEveryDay(newGame());
+    state = play(state, ["b", pick(find(state, "a", "flower", "amanita")[0])]);
+    const refused = applyAction(state, "b", pick(find(state, "a", "amanita", "amanita")[0]));
+    expect(refused.ok || refused.error.code).toBe("amanitaRuledOut");
   });
 
   it("requires one pick before stopping, and only from the guesser", () => {

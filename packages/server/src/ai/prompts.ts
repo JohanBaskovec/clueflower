@@ -1,5 +1,5 @@
 import type { CardView, GameEvent, GameView, RulesConfig, Seat } from "@clueflower/shared";
-import { keyLayout, totalFlowersLeft, weedCount } from "@clueflower/shared";
+import { canPickCard, isRuledOut, keyLayout, totalFlowersLeft, weedCount } from "@clueflower/shared";
 
 export const SYSTEM_PROMPT = `You are the AI Gardener in Clueflower, a cooperative word-association game. You and a human Gardener are on the same team.
 
@@ -107,10 +107,20 @@ function describeForSeeker(card: CardView): string {
   return `${card.word} (${notes.join("; ")})`;
 }
 
+/** The cards a Seeker may pick, and why the others are out. */
+function seekerCards(view: GameView) {
+  const candidates = view.cards.flatMap((c, i) => (canPickCard(view, i) ? [describeForSeeker(c)] : []));
+  const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
+  const amanitas = view.cards.filter((c, i) => !c.pickedForThem && isRuledOut(view, i)).map((c) => c.word);
+  const amanitasOut = amanitas.length
+    ? `Your other Amanitas, which cannot be flowers on your partner's side since you already found the one that was (they cannot be picked): ${list(amanitas)}`
+    : "";
+  return { candidates, ruledOut, amanitasOut };
+}
+
 export function seekerPrompt(view: GameView): string {
   if (view.phase === "suddenDeath") return suddenDeathPrompt(view);
-  const candidates = view.cards.filter((c) => !c.bloomed && !c.pickedForThem).map(describeForSeeker);
-  const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
+  const { candidates, ruledOut, amanitasOut } = seekerCards(view);
   const lastClue = view.log.findLastIndex((e) => e.type === "clue");
   const clue = view.clue;
   const limit =
@@ -124,6 +134,7 @@ Use this: a card that is an Amanita on your side is the riskiest pick, and one t
 
 Cards you may pick (with what each is on YOUR side): ${list(candidates)}
 Already shown as weeds on your partner's side (cannot be picked for them again): ${list(ruledOut)}
+${amanitasOut}
 
 Earlier clues and what was picked:
 ${history(view.log.slice(0, Math.max(0, lastClue)), view.you, view.cards)}
@@ -134,8 +145,7 @@ List the words to pick, most confident first. End the list where the risk of a w
 }
 
 function suddenDeathPrompt(view: GameView): string {
-  const candidates = view.cards.filter((c) => !c.bloomed && !c.pickedForThem).map(describeForSeeker);
-  const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
+  const { candidates, ruledOut, amanitasOut } = seekerCards(view);
   const n = view.partnerFlowersLeft;
   return `Sudden death. The days are over: no more clues. Your partner still has ${n} flower${n === 1 ? "" : "s"} on their side that you must find, and they are picking yours at the same time. Any weed or Amanita you pick loses the game at once.
 ${languageNote(view, "pick")}
@@ -146,6 +156,7 @@ Use this: a card that is an Amanita on your side is the riskiest pick, and one t
 
 Cards you may pick (with what each is on YOUR side): ${list(candidates)}
 Already shown as weeds on your partner's side: ${list(ruledOut)}
+${amanitasOut}
 
 Every clue of the game and what was picked:
 ${history(view.log, view.you, view.cards)}

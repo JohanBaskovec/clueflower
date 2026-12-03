@@ -104,6 +104,30 @@ export function canPick(state: GameState, seat: Seat): boolean {
   return false;
 }
 
+/**
+ * Whether a card is known not to be a flower on the partner's side, so a
+ * pick for the partner cannot find anything there. Of a Gardener's Amanitas,
+ * exactly `rules.flowerAmanitas` are flowers on the partner's side (the rest
+ * are a weed and an Amanita there). Only the Gardener can find those, since
+ * their partner never picks their own Amanita safely: once that many of the
+ * Gardener's Amanitas have bloomed, the others are ruled out.
+ * `cards[i].own` is the card's kind on the picking Gardener's side.
+ */
+export function ruledOutForPartner(
+  rules: RulesConfig,
+  cards: readonly { own: CardKind; bloomed: boolean }[],
+  index: number,
+): boolean {
+  const card = cards[index];
+  if (!card || card.bloomed || card.own !== "amanita") return false;
+  return cards.filter((c) => c.own === "amanita" && c.bloomed).length >= rules.flowerAmanitas;
+}
+
+/** The cards seen from one Gardener's side, for `ruledOutForPartner`. */
+function sideOf(state: GameState, seat: Seat) {
+  return state.cards.map((c) => ({ own: c.key[seat], bloomed: c.bloomed }));
+}
+
 /** Lowercase, accents removed: "Pétale" and "petale" compare equal. */
 export function normalizeWord(word: string): string {
   return word.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
@@ -215,6 +239,9 @@ function guess(state: GameState, seat: Seat, index: number): Result<GameState> {
   if (!card) return { ok: false, error: problem("noSuchCard") };
   if (card.bloomed) return { ok: false, error: problem("alreadyBloomed") };
   if (card.revealed[giver]) return { ok: false, error: problem("alreadyPickedForPartner") };
+  if (ruledOutForPartner(state.rules, sideOf(state, seat), index)) {
+    return { ok: false, error: problem("amanitaRuledOut") };
+  }
 
   card.revealed[giver] = true;
   state.guessesMade += 1;
@@ -253,6 +280,9 @@ function suddenDeathPick(state: GameState, seat: Seat, index: number): Result<Ga
   if (!card) return { ok: false, error: problem("noSuchCard") };
   if (card.bloomed) return { ok: false, error: problem("alreadyBloomed") };
   if (card.revealed[side]) return { ok: false, error: problem("alreadyPickedForPartner") };
+  if (ruledOutForPartner(state.rules, sideOf(state, seat), index)) {
+    return { ok: false, error: problem("amanitaRuledOut") };
+  }
 
   card.revealed[side] = true;
   const kind = card.key[side];

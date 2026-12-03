@@ -1,4 +1,4 @@
-import { type GameView, type Language, type Rng, validateClue } from "@clueflower/shared";
+import { canPickCard, type GameView, type Language, type Rng, validateClue } from "@clueflower/shared";
 import type { AiClue, AiGardener } from "./types.js";
 
 const CLUE_WORDS: Record<Language, string[]> = {
@@ -23,7 +23,7 @@ export function createPracticeBot(rng: Rng = Math.random): AiGardener {
       throw new Error("The practice bot found no legal clue.");
     },
     async chooseGuesses(view: GameView): Promise<number[]> {
-      const open = view.cards.flatMap((c, i) => (c.bloomed || c.pickedForThem ? [] : [i]));
+      const open = view.cards.flatMap((_, i) => (canPickCard(view, i) ? [i] : []));
       const pick = open[Math.floor(rng() * open.length)];
       if (pick === undefined) throw new Error("No card left to pick.");
       return [pick];

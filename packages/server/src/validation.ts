@@ -23,5 +23,6 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("profile"), id: z.number().int(), nickname: z.string().max(100), ready: z.boolean() }),
   z.object({ type: z.literal("setup"), id: z.number().int(), language: z.enum(LANGUAGES) }),
   z.object({ type: z.literal("start"), id: z.number().int() }),
+  z.object({ type: z.literal("marks"), id: z.number().int(), cards: z.array(z.number().int()).max(25) }),
   z.object({ type: z.literal("toLobby"), id: z.number().int() }),
 ]);

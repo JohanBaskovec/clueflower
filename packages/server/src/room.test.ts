@@ -161,6 +161,24 @@ describe("RoomLogic", () => {
     expect(logic.act("mallory-1", { type: "guess", index: 0 }).ok).toBe(false);
   });
 
+  it("shows the Seeker's maybes to the Clue Giver live, for that turn only", () => {
+    const { logic, state, begin } = room("duo");
+    begin();
+    expect(code(logic.setMarks("bob-45678", [1]))).toBe("notPickTime");
+    logic.act("alice-123", clueFor(state.game, "a"));
+    expect(code(logic.setMarks("alice-123", [1]))).toBe("notPickTime");
+    const flower = state.game!.cards.findIndex((c) => c.key.a === "flower" && !c.bloomed);
+    const weed = state.game!.cards.findIndex((c) => c.key.a === "weed");
+    expect(logic.setMarks("bob-45678", [flower, weed, weed, 99]).ok).toBe(true);
+    expect(logic.viewFor("a").partnerMarks).toEqual([flower, weed]);
+    expect(logic.viewFor("b").partnerMarks).toEqual([]);
+    // A card leaves the marks once picked, and all of them go when the turn ends.
+    logic.act("bob-45678", { type: "guess", index: flower });
+    expect(logic.viewFor("a").partnerMarks).toEqual([weed]);
+    logic.act("bob-45678", { type: "endGuessing" });
+    expect(logic.viewFor("a").partnerMarks).toEqual([]);
+  });
+
   it("sends each Gardener only their own side of the key, and only their own clue targets", () => {
     const { logic, state, begin } = room("duo");
     begin();
