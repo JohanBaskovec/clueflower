@@ -9,8 +9,10 @@ export interface Env {
   /** Secret: `wrangler secret put ANTHROPIC_API_KEY`. */
   ANTHROPIC_API_KEY?: string;
   AI_MODE?: string;
-  AI_MODEL?: string;
-  AI_EFFORT?: string;
+  AI_CLUE_MODEL?: string;
+  AI_CLUE_EFFORT?: string;
+  AI_SEEKER_MODEL?: string;
+  AI_SEEKER_EFFORT?: string;
   AI_MAX_CALLS_PER_DAY?: string;
   AI_MAX_CALLS_PER_ROOM?: string;
   SOLO_ROOMS_PER_VISITOR_PER_HOUR?: string;
@@ -20,11 +22,18 @@ export interface Env {
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
+export interface ModelChoice {
+  model: string;
+  effort: Effort;
+}
+
 export interface Settings {
   aiMode: "claude" | "practice";
   apiKey: string | undefined;
-  model: string;
-  effort: Effort;
+  /** The model that gives clues (the harder job). */
+  clue: ModelChoice;
+  /** The model that picks cards. */
+  seeker: ModelChoice;
   /** Claude API requests allowed per UTC day, across all rooms. */
   aiMaxCallsPerDay: number;
   /** Claude API requests allowed in one room, across all its games. */
@@ -33,6 +42,10 @@ export interface Settings {
   soloRoomsPerVisitorPerHour: number;
   /** New rooms of any kind one visitor may open per hour. */
   roomsPerVisitorPerHour: number;
+}
+
+function effort(value: string | undefined): Effort {
+  return EFFORTS.includes(value as Effort) ? (value as Effort) : "medium";
 }
 
 function count(value: string | undefined, fallback: number): number {
@@ -50,8 +63,8 @@ export function readSettings(env: Partial<Env>): Settings {
   return {
     aiMode,
     apiKey: env.ANTHROPIC_API_KEY || undefined,
-    model: env.AI_MODEL || "claude-opus-5-5",
-    effort: EFFORTS.includes(env.AI_EFFORT as Effort) ? (env.AI_EFFORT as Effort) : "medium",
+    clue: { model: env.AI_CLUE_MODEL || "claude-sonnet-5-5", effort: effort(env.AI_CLUE_EFFORT) },
+    seeker: { model: env.AI_SEEKER_MODEL || "claude-haiku-5-5", effort: effort(env.AI_SEEKER_EFFORT) },
     aiMaxCallsPerDay: count(env.AI_MAX_CALLS_PER_DAY, 150),
     aiMaxCallsPerRoom: count(env.AI_MAX_CALLS_PER_ROOM, 40),
     soloRoomsPerVisitorPerHour: count(env.SOLO_ROOMS_PER_VISITOR_PER_HOUR, 5),

@@ -130,13 +130,13 @@ In Solo mode Claude plays the other role, called from the room's Durable Object 
 - **As Clue Giver** it receives the Clue Giver's view (all words and kinds, what has bloomed) and returns `{ clue, count, targets }`.
 - **As Seeker** it receives the Seeker's view and the clue, and returns an ordered list of guesses. The room plays them one at a time and stops when the turn ends.
 - Answers come back as JSON matching a schema (structured outputs), checked again by the rules engine. An illegal clue, such as a word on the board, triggers one retry, then the practice bot.
-- Model: `claude-opus-5-5` at `medium` effort, both set in `wrangler.jsonc`. Lower effort or a smaller model trades clue quality for speed and cost.
-- Server-side refusal fallbacks are on, so a rare safety decline is retried on another model instead of stalling the game.
+- Models: Claude Sonnet 5.5 gives clues (the hard job: one word that links several flowers and stays clear of the Amanita), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
+- Server-side refusal fallbacks are on for models that support them (Sonnet, Opus), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
 - Without an API key, or when the API fails, a simple practice bot plays and the players see why.
 
 **API access.** A Claude.ai Pro or Max subscription cannot be used by an app. The game needs a Claude API account at console.anthropic.com, billed per use. The key is a Worker secret (`wrangler secret put ANTHROPIC_API_KEY`), and locally lives in `packages/server/.dev.vars`.
 
-**Cost.** At $4 per million input tokens and $20 per million output tokens, a move costs a few cents: about 1,500 tokens in, plus a few hundred to a few thousand tokens of thinking and answer out (thinking is billed as output). A full Solo game is roughly 6 to 12 moves.
+**Cost.** A move sends about 1,500 tokens in and gets a few hundred to a few thousand tokens of thinking and answer back (thinking is billed as output). A clue from Sonnet 5.5 ($2 / $10 per million input / output tokens) costs one to three cents; a guess from Haiku 5.5 ($0.10 / $0.50) about a tenth of a cent. A full Solo game is roughly 6 to 12 moves.
 
 **Budgets.** Spending is capped in three layers:
 
@@ -175,6 +175,6 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 - [ ] Should a weed cost more than ending the turn (for example, one day lost)?
 - [ ] Word list: English only at first, or French too?
 - [ ] Accounts and saved stats, or anonymous rooms only?
-- [ ] Which AI effort level feels best: faster replies or stronger clues?
+- [ ] Are Sonnet (clues) and Haiku (guesses) good enough, and which effort levels feel best?
 - [ ] Are the default AI budgets right once real costs are known?
 - [ ] Art direction for the cards: illustrated, photographic, or minimal icons?

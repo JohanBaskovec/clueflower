@@ -11,8 +11,8 @@ export function createAiGardener(settings: Settings, beforeRequest?: () => Promi
   if (settings.aiMode === "claude" && settings.apiKey) {
     return createClaudeGardener({
       apiKey: settings.apiKey,
-      model: settings.model,
-      effort: settings.effort,
+      clue: settings.clue,
+      seeker: settings.seeker,
       beforeRequest,
     });
   }

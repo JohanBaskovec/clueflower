@@ -66,7 +66,7 @@ Claude API usage is capped in three layers:
 
 3. **Graceful fallback**: when a budget runs out or the API fails, the practice bot plays that move and the players see why.
 
-A Claude move costs a few cents (more at higher effort), so the default daily cap keeps worst-case spend to a few dollars a day. Adjust `AI_MODEL` and `AI_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
+Claude Sonnet 5.5 gives the clues and Claude Haiku 5.5 picks the cards. A clue costs one to three cents and a guess about a tenth of a cent, so the default daily cap keeps worst-case spend to a few dollars a day. Change each role's model and effort with `AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL` and `AI_SEEKER_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
 
 ## Commands
 

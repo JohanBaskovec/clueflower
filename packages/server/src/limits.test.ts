@@ -54,9 +54,19 @@ describe("readSettings", () => {
   });
 
   it("parses limits and falls back on bad values", () => {
-    const s = readSettings({ AI_MAX_CALLS_PER_DAY: "20", AI_MAX_CALLS_PER_ROOM: "lots", AI_EFFORT: "turbo" });
+    const s = readSettings({ AI_MAX_CALLS_PER_DAY: "20", AI_MAX_CALLS_PER_ROOM: "lots", AI_CLUE_EFFORT: "turbo" });
     expect(s.aiMaxCallsPerDay).toBe(20);
     expect(s.aiMaxCallsPerRoom).toBe(40);
-    expect(s.effort).toBe("medium");
+    expect(s.clue.effort).toBe("medium");
+  });
+
+  it("uses Sonnet for clues and Haiku for guesses unless overridden", () => {
+    const s = readSettings({});
+    expect(s.clue.model).toBe("claude-sonnet-5-5");
+    expect(s.seeker.model).toBe("claude-haiku-5-5");
+    expect(readSettings({ AI_SEEKER_MODEL: "claude-opus-5-5", AI_SEEKER_EFFORT: "high" }).seeker).toEqual({
+      model: "claude-opus-5-5",
+      effort: "high",
+    });
   });
 });
