@@ -10,6 +10,7 @@
     "dev": "pnpm -r --parallel --filter ./packages/server --filter ./packages/client dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "deploy": "pnpm --filter @clueflower/client build && pnpm --filter @clueflower/server run deploy"
   }
 }

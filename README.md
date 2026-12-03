@@ -7,6 +7,8 @@ A cooperative word-association game for the browser. Two Gardeners trade one-wor
 
 Design doc (rules, architecture, roadmap): https://claude.ai/artifact/7Q2vwUfYA4GpSkXgKMP1g1
 
+It runs entirely on Cloudflare: one Worker serves the React app and the API, and each game room is a Durable Object holding both players' WebSockets.
+
 ## Getting started
 
 Requires Node 22+ and pnpm 10 (`corepack enable` gives you pnpm).
@@ -16,42 +18,77 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:5173. The game server runs on port 3001; Vite proxies the WebSocket to it.
+Open http://localhost:5173. `pnpm dev` runs Vite (with hot reload) and `wrangler dev` (the Worker and its Durable Objects, on port 8787). Vite forwards `/api` to the Worker.
 
 ### Playing with Claude
 
-Without an API key, the AI seat is filled by a practice bot (rule-abiding, but it picks at random). To play with Claude:
+Without an API key, the AI seat is filled by a practice bot (rule-abiding, but it picks at random). To play with Claude locally:
 
-1. Create an API key at https://console.anthropic.com (a Claude.ai subscription does not cover API use).
-2. Copy `.env.example` to `packages/server/.env` and set `ANTHROPIC_API_KEY`.
-3. Restart `pnpm dev`. The server log says which AI Gardener is active.
+1. Create an API key at https://console.anthropic.com (a Claude.ai subscription does not cover API use). Put it in a dedicated workspace with a monthly spend limit.
+2. Copy `packages/server/.dev.vars.example` to `packages/server/.dev.vars` and set `ANTHROPIC_API_KEY`.
+3. Restart `pnpm dev`.
 
-Model and effort can be changed with `CLUEFLOWER_AI_MODEL` and `CLUEFLOWER_AI_EFFORT` (see `.env.example`).
+## Deploying to Cloudflare
+
+One-time setup:
+
+```bash
+pnpm --filter @clueflower/server exec wrangler login
+```
+
+```bash
+pnpm --filter @clueflower/server exec wrangler secret put ANTHROPIC_API_KEY
+```
+
+Then, every time you want to ship:
+
+```bash
+pnpm run deploy
+```
+
+This builds the client and runs `wrangler deploy`. The game is served at `https://clueflower.<your-subdomain>.workers.dev`. The first deploy creates the Durable Objects; they use SQLite storage, which the Workers Free plan supports. To use your own domain, add a route or custom domain in the Cloudflare dashboard (Workers & Pages → clueflower → Settings → Domains & Routes).
+
+(Use `pnpm run deploy`, not `pnpm deploy`, which is a different built-in pnpm command.)
+
+## Cost safeguards
+
+Claude API usage is capped in three layers:
+
+1. **Anthropic workspace spend limit**: the hard stop, set in the Claude Console. Requests fail once it's reached.
+2. **App-side budgets** in `packages/server/wrangler.jsonc` (`vars`), enforced before every Claude request:
+
+   | Variable | Default | Meaning |
+   | --- | --- | --- |
+   | `AI_MAX_CALLS_PER_DAY` | 150 | Claude API requests per UTC day, all rooms together |
+   | `AI_MAX_CALLS_PER_ROOM` | 40 | Claude API requests in one room, across its games |
+   | `SOLO_ROOMS_PER_VISITOR_PER_HOUR` | 5 | New Solo games per IP address per hour |
+   | `ROOMS_PER_VISITOR_PER_HOUR` | 30 | New rooms of any kind per IP address per hour |
+
+3. **Graceful fallback**: when a budget runs out or the API fails, the practice bot plays that move and the players see why.
+
+A Claude move costs a few cents (more at higher effort), so the default daily cap keeps worst-case spend to a few dollars a day. Adjust `AI_MODEL` and `AI_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | Server and client with hot reload |
-| `pnpm test` | Unit tests (rules engine, rooms) |
+| `pnpm dev` | Client and Worker with hot reload |
+| `pnpm test` | Unit tests (rules engine, rooms, limits) |
 | `pnpm typecheck` | TypeScript checks for every package |
-| `pnpm build` | Production builds (`packages/*/dist`) |
+| `pnpm build` | Builds the client and dry-runs the Worker bundle |
+| `pnpm run deploy` | Builds and deploys to Cloudflare |
 
 ## Layout
 
 ```
-packages/shared   Rules engine, types, word list, Socket.IO protocol (used by both sides)
-packages/server   Node + Socket.IO rooms, AI Gardener (Claude API or practice bot)
+packages/shared   Rules engine, types, word list, wire protocol (used by both sides)
+packages/server   Cloudflare Worker: API, GardenRoom and Guard Durable Objects, AI Gardener
 packages/client   React + Vite UI
 ```
 
 Key ideas:
 
-- **The server is authoritative.** Only the server holds the full key. Each player receives `viewFor(state, role)`, so the Seeker's browser never sees hidden card kinds.
+- **The server is authoritative.** Only the room's Durable Object holds the full key. Each player receives `viewFor(state, role)`, so the Seeker's browser never sees hidden card kinds.
 - **Rules are pure functions** in `packages/shared/src/game.ts`, driven by a `RulesConfig` object (`packages/shared/src/rules.ts`). Variants such as bigger boards or hit points are config changes.
-- **The API key stays on the server.** The client never talks to the Claude API.
-
-## Deploying (later)
-
-- Client: `pnpm --filter @clueflower/client build`, then host `packages/client/dist` on any static host. Set `VITE_SERVER_URL` at build time to the server's URL.
-- Server: `pnpm --filter @clueflower/server build`, then `node packages/server/dist/index.js` on a host that supports WebSockets (Fly.io, Render, Railway). Set `CLIENT_ORIGIN` to the client's URL and `ANTHROPIC_API_KEY`.
+- **Room logic is transport-free** (`packages/server/src/room.ts`) and unit-tested; the Durable Object (`src/durable/gardenRoom.ts`) only adds storage and WebSockets.
+- **The API key stays on the server** as a Worker secret. The client never talks to the Claude API.

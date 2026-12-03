@@ -1,7 +1,13 @@
 import type { Action, Role } from "./types.js";
 import type { GameView } from "./view.js";
 
-/** Typed Socket.IO events shared by the server and the client. */
+/**
+ * Wire protocol between the browser and the game server.
+ *
+ * - POST /api/rooms with a CreateRoomRequest → CreateRoomResponse
+ * - GET  /api/rooms/:id/ws?playerId=… upgrades to a WebSocket that carries
+ *   ClientMessage (browser → server) and ServerMessage (server → browser) as JSON.
+ */
 
 export type GameMode = "solo" | "duo";
 
@@ -31,19 +37,23 @@ export interface CreateRoomRequest {
   playerId: string;
 }
 
-export interface JoinRoomRequest {
-  roomId: string;
-  playerId: string;
-}
+export type CreateRoomResponse = Ack<{ roomId: string }>;
 
-export interface ClientToServerEvents {
-  "room:create": (req: CreateRoomRequest, ack: (res: Ack<{ roomId: string }>) => void) => void;
-  "room:join": (req: JoinRoomRequest, ack: (res: Ack<RoomView>) => void) => void;
-  "game:action": (action: Action, ack: (res: Ack<null>) => void) => void;
+export type ClientMessage =
+  | { type: "action"; id: number; action: Action }
   /** Starts a new game in the same room, with roles swapped. */
-  "game:rematch": (ack: (res: Ack<null>) => void) => void;
-}
+  | { type: "rematch"; id: number };
 
-export interface ServerToClientEvents {
-  "room:update": (room: RoomView) => void;
-}
+export type ServerMessage =
+  | { type: "room"; room: RoomView }
+  | { type: "ack"; id: number; ok: true }
+  | { type: "ack"; id: number; ok: false; error: string }
+  /** Sent just before the server closes the socket for good. */
+  | { type: "fatal"; error: string };
+
+/** WebSocket close codes after which the client must not reconnect. */
+export const FATAL_CLOSE_CODES = {
+  roomNotFound: 4404,
+  roomFull: 4409,
+  badRequest: 4400,
+} as const;

@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clueflower",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // The built React app. The Worker only runs for /api/*; everything else is a
+  // static file, and unknown paths fall back to index.html.
+  "assets": {
+    "directory": "../client/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "GardenRoomObject" },
+      { "name": "GUARD", "class_name": "Guard" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GardenRoomObject", "Guard"] }],
+
+  // Non-secret settings. The API key is a secret: `wrangler secret put ANTHROPIC_API_KEY`.
+  "vars": {
+    "AI_MODEL": "claude-opus-5-5",
+    "AI_EFFORT": "medium",
+    // App-side budgets (see the README). Raise them once you know your costs.
+    "AI_MAX_CALLS_PER_DAY": "150",
+    "AI_MAX_CALLS_PER_ROOM": "40",
+    "SOLO_ROOMS_PER_VISITOR_PER_HOUR": "5",
+    "ROOMS_PER_VISITOR_PER_HOUR": "30"
+  }
+}

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { type Clue, type GameView, normalizeWord, validateClue } from "@clueflower/shared";
 import { z } from "zod";
-import type { Effort } from "../config.js";
+import type { Effort } from "../env.js";
 import { clueGiverPrompt, SYSTEM_PROMPT, seekerPrompt } from "./prompts.js";
 import type { AiGardener } from "./types.js";
 
@@ -17,19 +17,23 @@ const GuessAnswer = z.object({
 });
 
 export interface ClaudeGardenerOptions {
+  apiKey: string;
   model: string;
   effort: Effort;
+  /** Runs before every API request; throw (e.g. AiLimitError) to stop it. */
+  beforeRequest?: () => Promise<void>;
   client?: Anthropic;
 }
 
 /**
- * Claude as the partner Gardener. Runs on the server only: the API key is
- * read from ANTHROPIC_API_KEY and never reaches a browser.
+ * Claude as the partner Gardener. Runs on the server only: the API key is a
+ * Worker secret and never reaches a browser.
  */
 export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener {
-  const client = options.client ?? new Anthropic({ timeout: 90_000 });
+  const client = options.client ?? new Anthropic({ apiKey: options.apiKey, timeout: 90_000 });
 
   async function ask<T extends z.ZodType>(schema: T, messages: Anthropic.Beta.BetaMessageParam[]) {
+    await options.beforeRequest?.();
     const response = await client.beta.messages.parse({
       model: options.model,
       max_tokens: 16_000,

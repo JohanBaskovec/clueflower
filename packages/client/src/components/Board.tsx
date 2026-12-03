@@ -1,6 +1,6 @@
 import type { CardKind, CardView, GameView } from "@clueflower/shared";
 import { useState } from "react";
-import { sendAction } from "../actions.js";
+import { useConnection } from "../ConnectionContext.js";
 
 export const KIND_ICON: Record<CardKind, string> = { flower: "🌸", weed: "🌿", amanita: "🍄" };
 const KIND_NAME: Record<CardKind, string> = { flower: "flower", weed: "weed", amanita: "Amanita" };
@@ -11,11 +11,12 @@ interface Props {
 }
 
 export function Board({ game, canPick }: Props) {
+  const connection = useConnection();
   const [error, setError] = useState<string | null>(null);
   const columns = Math.ceil(Math.sqrt(game.cards.length));
 
   async function pick(index: number) {
-    setError(await sendAction({ type: "guess", index }));
+    setError(await connection.sendAction({ type: "guess", index }));
   }
 
   return (

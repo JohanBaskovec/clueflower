@@ -4,9 +4,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   server: {
-    // In development the game server runs on 3001; Socket.IO goes through Vite.
+    // In development the Worker runs under `wrangler dev` on 8787.
     proxy: {
-      "/socket.io": { target: "http://localhost:3001", ws: true },
+      "/api": { target: "http://localhost:8787", ws: true },
     },
   },
 });

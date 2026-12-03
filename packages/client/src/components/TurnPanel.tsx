@@ -1,9 +1,10 @@
 import type { GameView, RoomView } from "@clueflower/shared";
 import { useState } from "react";
-import { requestRematch, sendAction } from "../actions.js";
+import { useConnection } from "../ConnectionContext.js";
 import { ClueForm } from "./ClueForm.js";
 
 export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
+  const connection = useConnection();
   const [error, setError] = useState<string | null>(null);
   const partnerIsAi = room.seats.some((s) => s.isAi);
   const partner = partnerIsAi ? (room.ai?.kind === "claude" ? "Claude" : "The practice bot") : "Your partner";
@@ -20,7 +21,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
       <div className={`panel turn ${game.phase}`}>
         <h2>{message}</h2>
         <p className="muted">The whole key is now shown on the board.</p>
-        <button type="button" className="primary" onClick={async () => setError(await requestRematch())}>
+        <button type="button" className="primary" onClick={async () => setError(await connection.requestRematch())}>
           Play again (swap roles)
         </button>
         {error && <p className="error">{error}</p>}
@@ -54,7 +55,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
         <button
           type="button"
           disabled={game.guessesMade === 0}
-          onClick={async () => setError(await sendAction({ type: "endGuessing" }))}
+          onClick={async () => setError(await connection.sendAction({ type: "endGuessing" }))}
         >
           Stop for today
         </button>

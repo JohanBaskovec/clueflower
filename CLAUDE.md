@@ -4,13 +4,18 @@ Cooperative clue-and-guess word game with a garden theme. pnpm monorepo, TypeScr
 
 ## Commands
 
-- `pnpm dev`: server (3001) + client (5173)
+- `pnpm dev`: Vite client (5173) + `wrangler dev` Worker (8787)
 - `pnpm test`, `pnpm typecheck`, `pnpm build`: run across all packages
+- `pnpm run deploy`: build and deploy to Cloudflare (never `pnpm deploy`, a pnpm built-in)
+
+The server is a Cloudflare Worker (`packages/server/src/worker.ts`) with one `GardenRoomObject` Durable Object per room and a global `Guard` Durable Object for rate limits and the daily AI budget.
 
 ## Rules for changes
 
 - Game rules live only in `packages/shared` as pure functions (no I/O, no clock, randomness via an injected `Rng`). Add a test in `game.test.ts` for every rule change.
 - New tunable numbers go in `RulesConfig` with a default that keeps today's behaviour.
-- Never send hidden card kinds to the Seeker: everything a client receives goes through `viewFor` / `RoomManager.roomViewFor`.
+- Never send hidden card kinds to the Seeker: everything a client receives goes through `viewFor` / `RoomLogic.viewFor`.
+- Keep room rules in `room.ts` (transport-free, tested); Durable Objects only add storage and sockets.
+- Every Claude API request must pass the app-side budget check (`beforeRequest` hook). Validate all browser input with the zod schemas in `validation.ts`.
 - The Anthropic SDK is used only in `packages/server/src/ai`. The API key must never reach the client.
 - Theme vocabulary: players are Gardeners (Clue Giver and Seeker), cards are flowers, weeds and the Amanita; turns are days. Never use another game's name or assets.

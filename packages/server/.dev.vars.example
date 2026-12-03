@@ -1,0 +1,9 @@
+# Local secrets for `wrangler dev`. Copy to .dev.vars (git-ignored).
+# Production: `pnpm --filter @clueflower/server exec wrangler secret put ANTHROPIC_API_KEY`
+
+# Claude API key from console.anthropic.com. Leave empty to play with the practice bot.
+ANTHROPIC_API_KEY=
+
+# Optional: override settings from wrangler.jsonc for local testing.
+# AI_MODE=practice
+# AI_MAX_CALLS_PER_DAY=20

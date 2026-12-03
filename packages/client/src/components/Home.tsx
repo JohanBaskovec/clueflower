@@ -1,7 +1,7 @@
 import type { GameMode, Role } from "@clueflower/shared";
 import { useState } from "react";
+import { createRoom } from "../api.js";
 import { getPlayerId } from "../player.js";
-import { socket } from "../socket.js";
 
 interface Props {
   onEnterRoom: (roomId: string) => void;
@@ -20,19 +20,10 @@ export function Home({ onEnterRoom }: Props) {
   async function start(mode: GameMode) {
     setBusy(true);
     setError(null);
-    try {
-      const res = await socket.timeout(5000).emitWithAck("room:create", {
-        mode,
-        role,
-        playerId: getPlayerId(),
-      });
-      if (res.ok) onEnterRoom(res.data.roomId);
-      else setError(res.error);
-    } catch {
-      setError("The garden server is not answering. Is it running?");
-    } finally {
-      setBusy(false);
-    }
+    const res = await createRoom({ mode, role, playerId: getPlayerId() });
+    setBusy(false);
+    if (res.ok) onEnterRoom(res.data.roomId);
+    else setError(res.error);
   }
 
   return (
