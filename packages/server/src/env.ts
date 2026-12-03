@@ -64,7 +64,7 @@ export function readSettings(env: Partial<Env>): Settings {
     aiMode,
     apiKey: env.ANTHROPIC_API_KEY || undefined,
     clue: { model: env.AI_CLUE_MODEL || "claude-opus-5-5", effort: effort(env.AI_CLUE_EFFORT) },
-    seeker: { model: env.AI_SEEKER_MODEL || "claude-haiku-5-5", effort: effort(env.AI_SEEKER_EFFORT) },
+    seeker: { model: env.AI_SEEKER_MODEL || "claude-opus-5-5", effort: effort(env.AI_SEEKER_EFFORT) },
     aiMaxCallsPerDay: count(env.AI_MAX_CALLS_PER_DAY, 150),
     aiMaxCallsPerRoom: count(env.AI_MAX_CALLS_PER_ROOM, 40),
     soloRoomsPerVisitorPerHour: count(env.SOLO_ROOMS_PER_VISITOR_PER_HOUR, 5),

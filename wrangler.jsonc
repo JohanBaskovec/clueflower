@@ -27,10 +27,10 @@
 
   // Non-secret settings. The API key is a secret: `wrangler secret put ANTHROPIC_API_KEY`.
   "vars": {
-    // Clue giving is the hard job; picking cards is easier and runs on Haiku.
+    // Both roles run on Opus: Sonnet gave misleading clues and Haiku picked poorly in playtests.
     "AI_CLUE_MODEL": "claude-opus-5-5",
     "AI_CLUE_EFFORT": "medium",
-    "AI_SEEKER_MODEL": "claude-haiku-5-5",
+    "AI_SEEKER_MODEL": "claude-opus-5-5",
     "AI_SEEKER_EFFORT": "medium",
     // App-side budgets (see the README). Raise them once you know your costs.
     "AI_MAX_CALLS_PER_DAY": "150",

@@ -60,10 +60,10 @@ describe("readSettings", () => {
     expect(s.clue.effort).toBe("medium");
   });
 
-  it("uses Opus for clues and Haiku for guesses unless overridden", () => {
+  it("uses Opus for clues and guesses unless overridden", () => {
     const s = readSettings({});
     expect(s.clue.model).toBe("claude-opus-5-5");
-    expect(s.seeker.model).toBe("claude-haiku-5-5");
+    expect(s.seeker.model).toBe("claude-opus-5-5");
     expect(readSettings({ AI_SEEKER_MODEL: "claude-opus-5-5", AI_SEEKER_EFFORT: "high" }).seeker).toEqual({
       model: "claude-opus-5-5",
       effort: "high",

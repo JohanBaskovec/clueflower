@@ -182,13 +182,13 @@ In Solo mode Claude is the other Gardener (seat `b`), called from the room's Dur
 - **Picking**, it receives the clue, its own side of the key and the overlap table, since a card's kind on its side hints at the human's (an Amanita on its side is the riskiest pick). It returns an ordered list of picks; the room plays them one at a time and stops when the turn ends. If the day then passes to the AI, it gives the next clue straight away.
 - **In sudden death**, it receives every clue of the game and the number of the human's flowers left, and returns exactly that many picks, most confident first. It asks again if picks are still needed.
 - Answers come back as JSON matching a schema (structured outputs), checked again on the server. An illegal clue, such as a word on the board or a target that is not one of its flowers, triggers one retry, then the practice bot. Nicknames are never sent to Claude.
-- Models: Claude Opus 5.5 gives clues (the hard job: one word that links several flowers and stays clear of every weed and Amanita; Sonnet 5.5 often led players to weeds in playtests), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
-- Server-side refusal fallbacks are on for models that support them (Opus, Sonnet), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
+- Models: Claude Opus 5.5 gives clues (the hard job: one word that links several flowers and stays clear of every weed and Amanita; Sonnet 5.5 often led players to weeds in playtests), and also picks cards (Haiku 5.5 picked poorly in playtests). Both roles run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
+- Server-side refusal fallbacks are on for models that support them (Opus, Sonnet), so a rare safety decline is retried on another model. A model without them (such as Haiku) falls back to the practice bot instead.
 - Without an API key, or when the API fails, a simple practice bot plays and the players see why.
 
 **API access.** A Claude.ai Pro or Max subscription cannot be used by an app. The game needs a Claude API account at console.anthropic.com, billed per use. The key is a Worker secret (`wrangler secret put ANTHROPIC_API_KEY`), and locally lives in `.dev.vars` at the repo root.
 
-**Cost.** A move sends about 1,500 tokens in and gets a few hundred to a few thousand tokens of thinking and answer back (thinking is billed as output). A clue from Opus 5.5 ($4 / $20 per million input / output tokens) costs two to six cents; a guess from Haiku 5.5 ($0.10 / $0.50) about a tenth of a cent. A full Solo game is roughly 6 to 12 moves.
+**Cost.** A move sends about 1,500 tokens in and gets a few hundred to a few thousand tokens of thinking and answer back (thinking is billed as output). A clue from Opus 5.5 ($4 / $20 per million input / output tokens) costs two to six cents, and a guess about the same. A full Solo game is roughly 6 to 12 moves, so about 20 to 60 cents.
 
 **Budgets.** Spending is capped in three layers:
 
@@ -226,6 +226,6 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 - [ ] Is 9 days right for 15 flowers? Tune after the first playtests.
 - [ ] Which language next, if any? Should the French list avoid words that are nearly the same in English?
 - [ ] Accounts and saved stats, or anonymous rooms only?
-- [ ] Are Opus (clues) and Haiku (guesses) good enough, and does `high` effort for clues pay off?
+- [ ] Is Opus good enough in both roles, and does `high` effort pay off?
 - [ ] Are the default AI budgets right once real costs are known?
 - [ ] Art direction for the cards: more pictures for bloomed cards (13 so far), or for weeds and Amanitas too?

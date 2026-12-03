@@ -68,7 +68,7 @@ Claude API usage is capped in three layers:
 
 3. **Graceful fallback**: when a budget runs out or the API fails, the practice bot plays that move and the players see why.
 
-Claude Opus 5.5 gives the clues and Claude Haiku 5.5 picks the cards. A clue costs two to six cents and a guess about a tenth of a cent, so the default daily cap of 150 requests keeps worst-case spend under ten dollars a day. Change each role's model and effort with `AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL` and `AI_SEEKER_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
+Claude Opus 5.5 both gives the clues and picks the cards. A move costs two to six cents (about 20 to 60 cents for a full game), so the default daily cap of 150 requests keeps worst-case spend under ten dollars a day. Change each role's model and effort with `AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL` and `AI_SEEKER_EFFORT` in the same file. Visitor limits store a hash of the IP address, never the address itself.
 
 Branch previews (`wrangler preview`, which Workers Builds runs on non-production branches) use the `previews` block in `wrangler.jsonc`. Previews don't inherit bindings or vars, so the block repeats them, and it sets `AI_MODE` to `practice` so previews never call the Claude API.
 
