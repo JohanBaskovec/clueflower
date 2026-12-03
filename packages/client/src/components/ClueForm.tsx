@@ -38,13 +38,15 @@ export function ClueForm({ game, targets }: { game: GameView; targets: readonly 
         />
       </label>
       <p className="clue-targets" aria-live="polite">
-        <span className="muted">{t.clueForm.for}</span>{" "}
         {targets.length === 0 ? (
           <span className="muted">{t.clueForm.tapFlowers}</span>
         ) : (
-          <strong lang={game.language}>
-            {t.clueForm.targets(targets.map((i) => game.cards[i]?.word ?? "").join(", "), targets.length)}
-          </strong>
+          <>
+            <span className="muted">{t.clueForm.for}</span>{" "}
+            <strong lang={game.language}>
+              {t.clueForm.targets(targets.map((i) => game.cards[i]?.word ?? "").join(", "), targets.length)}
+            </strong>
+          </>
         )}
       </p>
       <button type="submit" className="primary" disabled={sending || !word.trim() || targets.length === 0}>

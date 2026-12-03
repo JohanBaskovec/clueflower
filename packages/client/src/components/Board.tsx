@@ -1,10 +1,8 @@
-import { type CardKind, type CardView, canPickFor, type GameView, type Problem } from "@clueflower/shared";
+import { type CardView, canPickFor, type GameView, type Problem } from "@clueflower/shared";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import type { Messages, Name } from "../i18n/messages.js";
 import { useI18n } from "../i18n/I18nContext.js";
-
-export const KIND_ICON: Record<CardKind, string> = { flower: "🌸", weed: "🌿", amanita: "🍄" };
 
 /** Pictures for bloomed cards, given to the first cards to bloom in this order. */
 const CARD_ART = [
@@ -147,7 +145,6 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
     .filter(Boolean)
     .join(", ");
 
-  const icon = card.bloomed ? KIND_ICON.flower : poisoned ? KIND_ICON.amanita : KIND_ICON[card.yours];
   return (
     <div className="card-cell">
       <button
@@ -160,22 +157,20 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
         style={art ? { backgroundImage: `url(${art})` } : undefined}
         title={art ? card.word : undefined}
       >
-        <span className="card-icon" aria-hidden="true">{icon}</span>
         <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
           {card.word}
         </span>
-        {marked && <span className="badge tick" aria-hidden="true">✓</span>}
+        {marked && <span className="tick" aria-hidden="true">✓</span>}
         {clues.length > 0 && (
           <span className="clue-tag" aria-hidden="true">{clues.join(" · ")}</span>
         )}
-        {!card.bloomed && card.pickedForYou && card.yours === "weed" && (
-          <span className="badge weed-you" aria-hidden="true">🌿</span>
-        )}
+        {/* Small dots: weeds already picked (bottom left: your side, bottom right: your partner's), and your partner's side once the game is over (top right). */}
+        {!card.bloomed && card.pickedForYou && card.yours === "weed" && <span className="dot weed-you" aria-hidden="true" />}
         {!card.bloomed && card.pickedForThem && card.theirs === "weed" && (
-          <span className="badge weed-them" aria-hidden="true">🌿</span>
+          <span className="dot weed-them" aria-hidden="true" />
         )}
         {!card.bloomed && card.theirs && !card.pickedForThem && (
-          <span className="badge theirs" aria-hidden="true">{KIND_ICON[card.theirs]}</span>
+          <span className={`dot theirs kind-${card.theirs}`} aria-hidden="true" />
         )}
       </button>
       {marked && mode === "pick" && (

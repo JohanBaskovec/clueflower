@@ -12,6 +12,11 @@
   --weed-tint: #efe5d6;
   --amanita: #222;
   --amanita-red: #c7302b;
+  /* Card colours: your side of the key. */
+  --card-flower: #8cc878;
+  --card-weed: #e6d4b5;
+  --card-amanita: #1c1c1c;
+  --card-bloomed: #3e7a33;
   --error: #b3261e;
   --radius: 12px;
   font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -121,45 +126,47 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   overflow-wrap: anywhere; text-align: center; line-height: 1.1;
   font-size: min(1em, calc(118cqi / var(--letters, 1)));
 }
-.card-icon { font-size: 1.1em; line-height: 1; }
-.card.clickable:hover { transform: translateY(-2px); border-color: var(--leaf); }
+.card.clickable:hover { transform: translateY(-2px); filter: brightness(1.04); }
 
-/* Your side of the key, as tints on cards still in play. */
-.card.mine-flower { border-color: var(--flower); background: var(--flower-tint); }
-.card.mine-weed { border-color: #c9b597; }
-.card.mine-amanita { border-color: var(--amanita); box-shadow: inset 0 0 0 2px var(--amanita-red); }
-.card .card-icon { opacity: 0.6; font-size: 0.9em; }
+/* Your side of the key, as card colours: green flowers, light brown weeds, black Amanitas.
+   Scoped to .board so the generic button hover never repaints a card. */
+.board .card.mine-flower { background: var(--card-flower); border-color: #6aa957; }
+.board .card.mine-weed { background: var(--card-weed); border-color: #cdb48c; }
+.board .card.mine-amanita { background: var(--card-amanita); border-color: var(--card-amanita); color: white; }
 
-.card.bloomed, .card.poisoned { animation: bloom 0.45s ease-out; box-shadow: none; }
-.card.bloomed .card-icon, .card.poisoned .card-icon { opacity: 1; font-size: 1.8em; }
+.card.bloomed, .card.poisoned { animation: bloom 0.45s ease-out; }
 .card.bloomed .card-word, .card.poisoned .card-word { font-size: min(0.8em, calc(118cqi / var(--letters, 1))); }
-.card.bloomed { background: var(--flower); border-color: var(--flower); color: white; }
-.card.poisoned { background: var(--amanita); border-color: var(--amanita-red); color: white; }
+/* Found flowers without a picture: deep green, words faded. */
+.board .card.bloomed { background: var(--card-bloomed); border-color: var(--card-bloomed); color: rgba(255, 255, 255, 0.8); }
+.board .card.poisoned { background: var(--amanita-red); border-color: var(--amanita-red); color: white; }
 
 /* Bloomed cards with a picture: the picture covers the whole card, word included. */
 .card.with-art {
   background-size: cover; background-position: center; background-repeat: no-repeat;
   padding: 0; overflow: hidden;
 }
-.card.with-art .card-icon, .card.with-art .card-word { display: none; }
+.card.with-art .card-word { display: none; }
 
-/* Weeds already picked: bottom left for your side, bottom right for your partner's. */
-.badge {
-  position: absolute; bottom: 3px; font-size: 0.85em; line-height: 1;
-  background: var(--weed-tint); border: 1px solid var(--weed); border-radius: 999px; padding: 2px 4px;
+/* Dots: weeds already picked (bottom left: your side, bottom right: your partner's), and your partner's side at the end (top right). */
+.dot {
+  position: absolute; width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid white; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
-.badge.weed-you { left: 3px; }
-.badge.weed-them { right: 3px; }
-.badge.theirs { top: 3px; right: 3px; bottom: auto; background: var(--surface); border-color: var(--line); }
+.dot.weed-you { left: 4px; bottom: 4px; background: var(--weed); }
+.dot.weed-them { right: 4px; bottom: 4px; background: var(--weed); }
+.dot.theirs { top: 4px; right: 4px; }
+.dot.kind-flower { background: var(--card-flower); }
+.dot.kind-weed { background: var(--card-weed); }
+.dot.kind-amanita { background: var(--card-amanita); }
 .board-legend { font-size: 0.85rem; margin: 8px 0 0; }
 
 /* A card and, when marked while picking, its pick button. */
 .card-cell { position: relative; display: grid; min-width: 0; }
 .card-cell > .card { width: 100%; }
-.card.marked { outline: 3px solid var(--leaf); outline-offset: 1px; }
-.badge.tick {
-  top: 3px; left: 3px; bottom: auto;
-  background: var(--leaf); border-color: var(--leaf); color: white; font-weight: 800;
+.card.marked { outline: 3px solid var(--leaf-dark); outline-offset: 2px; }
+.tick {
+  position: absolute; top: 3px; left: 3px; line-height: 1; font-size: 0.85em; font-weight: 800;
+  background: var(--leaf-dark); color: white; border: 2px solid white; border-radius: 999px; padding: 1px 4px;
 }
 .pick-button {
   position: absolute; top: -8px; right: -8px; z-index: 2;
@@ -181,7 +188,6 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .card.bloomed .clue-tag { display: none; }
 
 .clue-targets { flex-basis: 100%; margin: 0; }
-.legend-badge { background: var(--weed-tint); border: 1px solid var(--weed); border-radius: 999px; padding: 0 4px; }
 .or { margin: 12px 0 0; color: var(--muted); }
 
 @keyframes bloom {
@@ -225,10 +231,11 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 @media (max-width: 560px) {
   .board { gap: 4px; }
   .card { border-radius: 6px; padding: 2px; }
-  .badge { font-size: 0.7em; padding: 1px 2px; bottom: 1px; }
-  .badge.weed-you { left: 1px; }
-  .badge.weed-them { right: 1px; }
-  .badge.tick { top: 1px; left: 1px; }
+  .dot { width: 9px; height: 9px; border-width: 1px; }
+  .dot.weed-you { left: 2px; bottom: 2px; }
+  .dot.weed-them { right: 2px; bottom: 2px; }
+  .dot.theirs { top: 2px; right: 2px; }
+  .tick { top: 1px; left: 1px; font-size: 0.7em; padding: 0 3px; }
   .pick-button { width: 30px; height: 30px; top: -6px; right: -6px; font-size: 0.95rem; }
   .clue-tag { top: 1px; font-size: 0.55em; }
 }

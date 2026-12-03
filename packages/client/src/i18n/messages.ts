@@ -207,7 +207,7 @@ const en: Messages = {
   },
   board: {
     legend: (p) =>
-      `Tints show your side of the key: the cards ${p.name} should find from your clues. 🌿 bottom left: a weed on your side · bottom right: a weed on ${p.of} side.`,
+      `Colours show your side of the key: green for the flowers ${p.name} should find from your clues, light brown for weeds, black for Amanitas. A brown dot bottom left: picked as a weed on your side · bottom right: on ${p.of} side.`,
     bloomed: "bloomed",
     onYourSide: (kind) => `${kind} on your side`,
     weedOnYourSide: "picked as a weed on your side",
@@ -223,7 +223,7 @@ const en: Messages = {
     placeholder: "one word",
     for: "For",
     give: "Give clue",
-    tapFlowers: "Tap the 🌸 flowers on the board that your clue is for.",
+    tapFlowers: "Tap the green cards (your flowers) that your clue is for.",
     targets: (words, n) => `${words} (${n})`,
   },
   turn: {
@@ -231,7 +231,7 @@ const en: Messages = {
     lostAmanita: "An Amanita poisoned the garden. 🍄",
     lostSuddenDeath: "A weed choked the garden in sudden death. 🌿",
     lostOutOfDays: "The season ended before every flower bloomed.",
-    bothSidesShown: (p) => `Both sides of the key are now shown: a small icon in the corner is ${p.of} side.`,
+    bothSidesShown: (p) => `Both sides of the key are now shown: the dot in the top right corner is ${p.of} side.`,
     playAgain: "Play again",
     suddenDeathTitle: "🌙 Sudden death",
     suddenDeathRules:
@@ -243,7 +243,7 @@ const en: Messages = {
     allYoursBloomed: "All of your flowers have bloomed.",
     choosing: (p) => `${p.Name} is choosing…`,
     firstClueTitle: "Who has a good clue?",
-    clueHint: "Link as many 🌸 flowers on your side as you safely can, and stay far from your 🍄.",
+    clueHint: "Link as many of your green flowers as you safely can, and stay far from your black Amanitas.",
     or: "or",
     letStart: (p) => `Let ${p.name} start`,
     yourClueTitle: "Your clue",
@@ -342,7 +342,7 @@ const fr: Messages = {
   },
   board: {
     legend: (p) =>
-      `Les couleurs montrent ton côté de la clé${nb}: les cartes que ${p.name} doit trouver grâce à tes indices. 🌿 en bas à gauche${nb}: mauvaise herbe de ton côté · en bas à droite${nb}: mauvaise herbe du côté ${p.of}.`,
+      `Les couleurs montrent ton côté de la clé${nb}: en vert les fleurs que ${p.name} doit trouver grâce à tes indices, en brun clair les mauvaises herbes, en noir les amanites. Point brun en bas à gauche${nb}: choisie comme mauvaise herbe de ton côté · en bas à droite${nb}: du côté ${p.of}.`,
     bloomed: "éclose",
     onYourSide: (kind) => `${kind} de ton côté`,
     weedOnYourSide: "choisie comme mauvaise herbe de ton côté",
@@ -358,7 +358,7 @@ const fr: Messages = {
     placeholder: "un mot",
     for: "Pour",
     give: "Donner l'indice",
-    tapFlowers: "Touche les 🌸 fleurs du plateau que ton indice désigne.",
+    tapFlowers: "Touche les cartes vertes (tes fleurs) que ton indice désigne.",
     targets: (words, n) => `${words} (${n})`,
   },
   turn: {
@@ -367,7 +367,7 @@ const fr: Messages = {
     lostSuddenDeath: "Une mauvaise herbe a étouffé le jardin pendant la mort subite. 🌿",
     lostOutOfDays: "La saison s'est terminée avant que toutes les fleurs aient éclos.",
     bothSidesShown: (p) =>
-      `Les deux côtés de la clé sont maintenant visibles${nb}: la petite icône dans le coin montre le côté ${p.of}.`,
+      `Les deux côtés de la clé sont maintenant visibles${nb}: le point en haut à droite montre le côté ${p.of}.`,
     playAgain: "Rejouer",
     suddenDeathTitle: "🌙 Mort subite",
     suddenDeathRules:
@@ -381,7 +381,7 @@ const fr: Messages = {
     allYoursBloomed: "Toutes tes fleurs ont éclos.",
     choosing: (p) => `${p.Name} choisit…`,
     firstClueTitle: `Qui a un bon indice${nb}?`,
-    clueHint: "Relie autant de 🌸 fleurs de ton côté que possible sans risque, et reste loin de tes 🍄.",
+    clueHint: "Relie autant de tes fleurs vertes que possible sans risque, et reste loin de tes amanites noires.",
     or: "ou",
     letStart: (p) => `Laisser ${p.name} commencer`,
     yourClueTitle: "Ton indice",

@@ -50,6 +50,7 @@ A turn (one "day"):
 
 1. On day 1, whoever has a good clue first gives it (or hands the first clue to their partner). After that the Gardeners alternate.
 2. The Clue Giver types one word and taps the flowers on their own side that it is for, for example *petal* for ROSE, TULIP and DAISY. The Seeker sees *petal 3*: the number is how many flowers were tapped. The word may not be on the board, or contain or be contained in a board word that has not bloomed. The chosen cards (the clue's **targets**) stay secret from the Seeker until the game ends; the Clue Giver sees a small tag with the clue on each of them.
+   On the board, each card's colour is its kind on your own side: green for flowers, light brown for weeds, black (with white text) for Amanitas. Cards carry no icons. Small dots add what picks revealed: a brown dot bottom left for a weed picked on your side, bottom right for one picked on your partner's side, and once the game is over a dot top right in the colour of your partner's side.
 3. The Seeker picks cards one at a time, judged by the **Clue Giver's** side. Tapping a card marks it ✓ as a maybe (tap again to unmark); only the 👆 button on a marked card picks it. They must pick at least one. A flower blooms and they may keep going, with no limit; they may stop whenever they like.
 4. A weed ends the turn. The card stays in play for the other direction (it may be a flower on the other side), but cannot be picked again for the same Clue Giver. An Amanita ends the game.
 5. The day ends and the other Gardener gives the next clue. Once all of one Gardener's flowers have bloomed, they have nothing left to clue, so their partner gives every remaining clue.
@@ -227,4 +228,4 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 - [ ] Accounts and saved stats, or anonymous rooms only?
 - [ ] Are Opus (clues) and Haiku (guesses) good enough, and does `high` effort for clues pay off?
 - [ ] Are the default AI budgets right once real costs are known?
-- [ ] Art direction for the cards: illustrated, photographic, or minimal icons?
+- [ ] Art direction for the cards: more pictures for bloomed cards (13 so far), or for weeds and Amanitas too?
