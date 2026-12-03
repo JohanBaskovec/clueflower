@@ -2,6 +2,7 @@ import type { RoomView } from "@clueflower/shared";
 import { useEffect, useState } from "react";
 import { type ConnectionStatus, RoomConnection } from "../connection.js";
 import { ConnectionContext } from "../ConnectionContext.js";
+import { partnerName } from "../names.js";
 import { getPlayerId } from "../player.js";
 import { Board } from "./Board.js";
 import { GardenLog } from "./GardenLog.js";
@@ -51,9 +52,9 @@ export function RoomScreen({ roomId, onLeave }: Props) {
         ) : (
           <>
             <StatusBar room={room} game={game} />
-            <Board game={game} canPick={game.role === "seeker" && game.phase === "guess"} />
+            <Board game={game} partner={partnerName(room).name} />
             <TurnPanel room={room} game={game} />
-            <GardenLog game={game} />
+            <GardenLog room={room} game={game} />
           </>
         )}
       </section>

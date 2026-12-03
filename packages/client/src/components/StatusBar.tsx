@@ -1,13 +1,10 @@
-import { flowersRemaining, type GameView, type RoomView } from "@clueflower/shared";
+import { type GameView, type RoomView, totalFlowers, totalFlowersLeft } from "@clueflower/shared";
+import { partnerName } from "../names.js";
 
 export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
-  const found = game.rules.flowers - flowersRemaining(game);
-  const partner = room.seats.find((s) => s.role !== room.you.role);
-  const partnerName = partner?.isAi
-    ? room.ai?.kind === "claude"
-      ? "Claude"
-      : "Practice bot"
-    : "Your partner";
+  const total = totalFlowers(game.rules);
+  const found = total - totalFlowersLeft(game);
+  const partner = room.seats.find((s) => s.seat !== room.you.seat);
 
   return (
     <div className="status-bar">
@@ -15,8 +12,9 @@ export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
         Day <strong>{Math.min(game.day, game.rules.days)}</strong> of {game.rules.days}
       </span>
       <span>
-        🌸 <strong>{found}</strong> / {game.rules.flowers} bloomed
+        🌸 <strong>{found}</strong> / {total} bloomed
       </span>
+      <span className="muted">Your side: {game.yourFlowersLeft} left</span>
       {game.rules.hitPoints > 1 && (
         <span aria-label={`${game.hitPoints} hit points`}>
           {"❤️".repeat(game.hitPoints)}
@@ -24,7 +22,7 @@ export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
         </span>
       )}
       <span className="muted">
-        You: {game.role === "clueGiver" ? "Clue Giver" : "Seeker"} · {partnerName}
+        With {partnerName(room).name}
         {partner && !partner.connected && " (away)"}
       </span>
     </div>

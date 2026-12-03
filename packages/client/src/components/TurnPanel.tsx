@@ -1,13 +1,15 @@
 import type { GameView, RoomView } from "@clueflower/shared";
 import { useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
+import { partnerName } from "../names.js";
 import { ClueForm } from "./ClueForm.js";
 
 export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
   const connection = useConnection();
   const [error, setError] = useState<string | null>(null);
-  const partnerIsAi = room.seats.some((s) => s.isAi);
-  const partner = partnerIsAi ? (room.ai?.kind === "claude" ? "Claude" : "The practice bot") : "Your partner";
+  const partner = partnerName(room);
+  const send = async (action: Parameters<typeof connection.sendAction>[0]) =>
+    setError(await connection.sendAction(action));
 
   if (game.phase === "won" || game.phase === "lost") {
     const last = game.log.at(-1);
@@ -15,14 +17,14 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
       game.phase === "won"
         ? `The garden is in full bloom! ${last?.type === "won" ? `${last.daysLeft} day${last.daysLeft === 1 ? "" : "s"} to spare.` : ""}`
         : game.lossReason === "amanita"
-          ? "The Amanita poisoned the garden. 🍄"
+          ? "An Amanita poisoned the garden. 🍄"
           : "The season ended before every flower bloomed.";
     return (
       <div className={`panel turn ${game.phase}`}>
         <h2>{message}</h2>
-        <p className="muted">The whole key is now shown on the board.</p>
+        <p className="muted">Both sides of the key are now shown: a small icon in the corner is {partner.name}'s side.</p>
         <button type="button" className="primary" onClick={async () => setError(await connection.requestRematch())}>
-          Play again (swap roles)
+          Play again
         </button>
         {error && <p className="error">{error}</p>}
       </div>
@@ -30,19 +32,44 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
   }
 
   const aiNote = room.ai?.error && <p className="banner warning">{room.ai.error}</p>;
+  const errorNote = error && <p className="error">{error}</p>;
 
-  if (game.role === "clueGiver" && game.phase === "clue") {
+  if (game.phase === "clue" && game.clueGiver === null) {
     return (
       <div className="panel turn">
         {aiNote}
-        <h2>Your clue</h2>
-        <p className="muted">Link as many 🌸 flowers as you safely can. Stay far from the 🍄.</p>
+        <h2>Who has a good clue?</h2>
+        <p className="muted">
+          Whoever thinks of one first starts. Link as many 🌸 flowers on your side as you safely can, and stay far from your 🍄.
+        </p>
         <ClueForm game={game} />
+        <p className="or">
+          or{" "}
+          <button type="button" onClick={() => send({ type: "pass" })}>
+            Let {partner.name} start
+          </button>
+        </p>
+        {errorNote}
       </div>
     );
   }
 
-  if (game.role === "seeker" && game.phase === "guess" && game.clue) {
+  if (game.phase === "clue" && game.clueGiver === game.you) {
+    return (
+      <div className="panel turn">
+        {aiNote}
+        <h2>Your clue</h2>
+        <p className="muted">
+          Link as many 🌸 flowers on your side as you safely can. Stay far from your 🍄.
+          {game.partnerDone && ` All of ${partner.name}'s flowers have bloomed, so you give every clue from now on.`}
+        </p>
+        <ClueForm game={game} />
+        {errorNote}
+      </div>
+    );
+  }
+
+  if (game.phase === "guess" && game.clueGiver !== game.you && game.clue) {
     return (
       <div className="panel turn">
         {aiNote}
@@ -50,16 +77,15 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
           <span className="clue-word">{game.clue.word}</span> <span className="clue-count">{game.clue.count}</span>
         </h2>
         <p>
-          Pick a card. You may pick <strong>{game.guessesLeft}</strong> more today.
+          Pick the cards you think are 🌸 flowers on <strong>{partner.name}'s</strong> side.{" "}
+          {game.guessesLeft === null
+            ? "Keep going while you find flowers; a weed ends the day."
+            : `You may pick ${game.guessesLeft} more today.`}
         </p>
-        <button
-          type="button"
-          disabled={game.guessesMade === 0}
-          onClick={async () => setError(await connection.sendAction({ type: "endGuessing" }))}
-        >
+        <button type="button" disabled={game.guessesMade === 0} onClick={() => send({ type: "endGuessing" })}>
           Stop for today
         </button>
-        {error && <p className="error">{error}</p>}
+        {errorNote}
       </div>
     );
   }
@@ -71,7 +97,7 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
     <div className="panel turn waiting-turn">
       {aiNote}
       <p>
-        <span className="pulse" aria-hidden="true">🌱</span> {partner} {doing}…
+        <span className="pulse" aria-hidden="true">🌱</span> {partner.Name} {doing}…
       </p>
     </div>
   );

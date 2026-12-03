@@ -85,7 +85,7 @@ export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener
       for (let attempt = 0; attempt < 2; attempt++) {
         const { answer, content } = await ask(options.clue, ClueAnswer, messages);
         const clue = { word: answer.clue.trim(), count: answer.count };
-        const error = validateClue(view, clue);
+        const error = validateClue(view.cards, view.yourFlowersLeft, clue);
         if (error === null) {
           console.log(`[ai] clue "${clue.word}" ${clue.count} → ${answer.targets.join(", ")}`);
           return clue;
@@ -105,12 +105,12 @@ export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener
       const indexes: number[] = [];
       for (const word of answer.guesses) {
         const index = view.cards.findIndex(
-          (c) => !c.revealed && normalizeWord(c.word) === normalizeWord(word),
+          (c) => !c.bloomed && !c.pickedForThem && normalizeWord(c.word) === normalizeWord(word),
         );
         if (index >= 0 && !indexes.includes(index)) indexes.push(index);
       }
       if (indexes.length === 0) throw new Error("Claude picked no card on the board.");
-      return indexes.slice(0, view.guessesLeft);
+      return view.guessesLeft === null ? indexes : indexes.slice(0, view.guessesLeft);
     },
   };
 }

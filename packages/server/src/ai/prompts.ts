@@ -1,13 +1,18 @@
-import type { GameEvent, GameView } from "@clueflower/shared";
-import { flowersRemaining } from "@clueflower/shared";
+import type { CardView, GameEvent, GameView, RulesConfig, Seat } from "@clueflower/shared";
+import { keyLayout, totalFlowersLeft, weedCount } from "@clueflower/shared";
 
 export const SYSTEM_PROMPT = `You are the AI Gardener in Clueflower, a cooperative word-association game. You and a human Gardener are on the same team.
 
-The board is a grid of word cards. A secret key marks each card as a flower (the team's targets), a weed (a wrong guess that ends the turn) or the Amanita muscaria (a deadly toadstool: picking it costs hit points, and at zero hit points the game is lost).
+The board is a grid of word cards. There is a secret key with two sides, one per Gardener. Your side marks each card as a flower, a weed or an Amanita muscaria (a deadly toadstool); your partner's side marks the same cards differently, and neither of you sees the other's side. The two sides partly overlap: some flowers are flowers on both sides, and so is one Amanita.
 
-Each day, the Clue Giver, who sees the key, gives a one-word clue and a number: how many flowers the clue points to. The Seeker, who sees only the words, then picks cards one at a time. A flower lets the Seeker keep going; a weed ends the day. The team wins by finding every flower before the season's last day ends.
+Each day one Gardener gives a one-word clue and a number: how many of the flowers on their own side the clue points to. The other Gardener picks cards one at a time, and each pick is judged by the clue giver's side:
+- a flower blooms and the picker may keep going (there is no limit; they may stop whenever they like after one pick);
+- a weed ends the day (that card stays in play for the other direction, since it may be a flower on the other side);
+- an Amanita loses the game.
 
-A clue is a single word. It may not be a word on the board, and may not contain or be contained in an unrevealed board word. Clues are about meaning: no spelling tricks, letter counts or positions on the grid.
+The Gardeners take turns giving clues. When all of one Gardener's flowers have bloomed, the other gives every remaining clue. The team wins when every flower on both sides has bloomed before the season's last day ends.
+
+A clue is a single word. It may not be a word on the board, and may not contain or be contained in a board word that has not bloomed. Clues are about meaning: no spelling tricks, letter counts or positions on the grid.
 
 Your human partner sees your clue and its number, not your reasoning, so pick clues a typical person would connect.`;
 
@@ -15,26 +20,28 @@ const list = (words: string[]) => (words.length ? words.join(", ") : "(none)");
 
 function status(view: GameView): string {
   const lines = [
-    `Day ${view.day} of ${view.rules.days}. Flowers still to find: ${flowersRemaining(view)}.`,
+    `Day ${view.day} of ${view.rules.days}. Flowers still to find, both sides together: ${totalFlowersLeft(view)}. Flowers left on your side: ${view.yourFlowersLeft}.`,
   ];
+  if (view.partnerDone) lines.push("All of your partner's flowers have bloomed, so you give every clue from now on.");
   if (view.rules.hitPoints > 1) {
     lines.push(`Hit points: ${view.hitPoints} (each Amanita costs ${view.rules.amanitaDamage}).`);
   }
   return lines.join("\n");
 }
 
-/** Earlier clues and what the Seeker found for each, oldest first. */
-function history(log: GameEvent[]): string {
+/** Earlier clues and what was picked for each, oldest first. */
+function history(log: GameEvent[], you: Seat): string {
+  const who = (seat: Seat) => (seat === you ? "You" : "Your partner");
   const rounds: string[] = [];
   let current: string | null = null;
   let reveals: string[] = [];
   const flush = () => {
-    if (current) rounds.push(`- ${current} → ${reveals.length ? reveals.join(", ") : "nothing picked"}`);
+    if (current) rounds.push(`- ${current} → ${reveals.length ? reveals.join(", ") : "nothing picked yet"}`);
   };
   for (const event of log) {
     if (event.type === "clue") {
       flush();
-      current = `"${event.clue.word}" ${event.clue.count}`;
+      current = `Day ${event.day}, ${who(event.by)}: "${event.clue.word}" ${event.clue.count}`;
       reveals = [];
     } else if (event.type === "reveal") {
       reveals.push(`${event.word} (${event.kind})`);
@@ -44,42 +51,67 @@ function history(log: GameEvent[]): string {
   return rounds.length ? rounds.join("\n") : "(no clues yet)";
 }
 
+/** What a card's kind on your side says about its kind on your partner's side. */
+function overlap(rules: RulesConfig): string {
+  const k = keyLayout(rules);
+  const weeds = weedCount(rules);
+  return `How the two sides overlap (each side has ${rules.flowers} flowers, ${weeds} weeds and ${rules.amanitas} Amanitas):
+- Of your ${rules.flowers} flowers, on your partner's side ${k.flowerFlower} are flowers, ${k.flowerWeed} are weeds and ${k.flowerAmanita} is an Amanita.
+- Of your ${weeds} weeds, on your partner's side ${k.flowerWeed} are flowers, ${k.weedWeed} are weeds and ${k.amanitaWeed} is an Amanita.
+- Of your ${rules.amanitas} Amanitas, on your partner's side ${k.flowerAmanita} is a flower, ${k.amanitaWeed} is a weed and ${k.amanitaAmanita} is an Amanita.`;
+}
+
 export function clueGiverPrompt(view: GameView): string {
-  const hidden = (kind: string) =>
-    view.cards.filter((c) => !c.revealed && c.kind === kind).map((c) => c.word);
-  const revealed = view.cards.filter((c) => c.revealed).map((c) => `${c.word} (${c.kind})`);
-  return `You are the Clue Giver.
+  const open = (kind: string) =>
+    view.cards.filter((c) => !c.bloomed && c.yours === kind && !c.pickedForYou).map((c) => c.word);
+  const bloomed = view.cards.filter((c) => c.bloomed).map((c) => c.word);
+  const pickedWeeds = view.cards.filter((c) => !c.bloomed && c.pickedForYou).map((c) => c.word);
+  return `You give today's clue. Your partner picks cards, judged by your side of the key.
 
 ${status(view)}
 
-Flowers not yet found (your targets): ${list(hidden("flower"))}
-Weeds (avoid): ${list(hidden("weed"))}
-Amanita (must never be picked): ${list(hidden("amanita"))}
-Already revealed: ${list(revealed)}
+Your side of the key, cards still in play:
+Flowers (your targets): ${list(open("flower"))}
+Weeds (avoid): ${list(open("weed"))}
+Amanitas (must never be picked): ${list(open("amanita"))}
+Already picked as weeds on your side (your partner knows, so they will not pick them for you again): ${list(pickedWeeds)}
+Already bloomed (out of play): ${list(bloomed)}
 
 Earlier clues:
-${history(view.log)}
+${history(view.log, view.you)}
 
-Give the best clue for your partner. Link several flowers when you can do it safely, but make sure nothing about the clue points toward the Amanita, and weigh how strongly it suggests each weed. A safe clue for 2 beats a risky clue for 4. With few days left, be bolder.
+Give the best clue for your partner. Link several of your flowers when you can do it safely, but make sure nothing about the clue points toward an Amanita, and weigh how strongly it suggests each weed. A safe clue for 2 beats a risky clue for 4. With few days left, be bolder.
 
 Return the clue, its number, and the target flowers you mean (the number of targets should equal the number).`;
 }
 
+function describeForSeeker(card: CardView): string {
+  const notes = [`your side: ${card.yours}`];
+  if (card.pickedForYou) notes.push("already shown as a weed on your side");
+  return `${card.word} (${notes.join("; ")})`;
+}
+
 export function seekerPrompt(view: GameView): string {
-  const hidden = view.cards.filter((c) => !c.revealed).map((c) => c.word);
-  const revealed = view.cards.filter((c) => c.revealed).map((c) => `${c.word} (${c.kind})`);
+  const candidates = view.cards.filter((c) => !c.bloomed && !c.pickedForThem).map(describeForSeeker);
+  const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
+  const lastClue = view.log.findLastIndex((e) => e.type === "clue");
   const clue = view.clue;
-  return `You are the Seeker.
+  const limit =
+    view.guessesLeft === null ? "There is no limit on picks." : `You may pick up to ${view.guessesLeft} cards today.`;
+  return `Your partner gave today's clue. You pick cards, judged by your partner's side of the key, which you cannot see.
 
 ${status(view)}
 
-Unrevealed words: ${list(hidden)}
-Already revealed: ${list(revealed)}
+${overlap(view.rules)}
+Use this: a card that is an Amanita on your side is the riskiest pick, and one that is a flower on your side is a bit safer than average.
 
-Earlier clues and what was found:
-${history(view.log.slice(0, Math.max(0, view.log.findLastIndex((e) => e.type === "clue"))))}
+Cards you may pick (with what each is on YOUR side): ${list(candidates)}
+Already shown as weeds on your partner's side (cannot be picked for them again): ${list(ruledOut)}
 
-Current clue: "${clue?.word}" ${clue?.count}. You may pick up to ${view.guessesLeft} cards today.
+Earlier clues and what was picked:
+${history(view.log.slice(0, Math.max(0, lastClue)), view.you)}
 
-List the unrevealed words to pick, most confident first. End the list where the risk of a weed or the Amanita outweighs the gain. You may spend a pick on a flower from an earlier clue that was not found yet. List at least one word, copied exactly from the unrevealed words.`;
+Current clue from your partner: "${clue?.word}" ${clue?.count}. ${limit}
+
+List the words to pick, most confident first. End the list where the risk of a weed or an Amanita outweighs the gain: usually at the clue's number, unless an earlier clue still has an unfound flower you are confident about. List at least one word, copied exactly from the cards you may pick.`;
 }

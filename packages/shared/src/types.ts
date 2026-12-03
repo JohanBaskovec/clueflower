@@ -2,13 +2,28 @@ import type { RulesConfig } from "./rules.js";
 
 export type CardKind = "flower" | "weed" | "amanita";
 
-/** The Clue Giver sees the key; the Seeker sees only the words. */
-export type Role = "clueGiver" | "seeker";
+/**
+ * The two Gardeners. Each sees only their own side of the key, which marks the
+ * cards their partner must find when they give a clue.
+ */
+export type Seat = "a" | "b";
+
+export const SEATS = ["a", "b"] as const;
+
+export const partnerOf = (seat: Seat): Seat => (seat === "a" ? "b" : "a");
 
 export interface Card {
   word: string;
-  kind: CardKind;
-  revealed: boolean;
+  /** What the card is on each Gardener's side of the key. */
+  key: Record<Seat, CardKind>;
+  /**
+   * revealed[s]: the card was picked while Gardener s gave the clue, so its
+   * kind on s's side is known to both. A weed picked for one side stays in
+   * play for the other side.
+   */
+  revealed: Record<Seat, boolean>;
+  /** Found as a flower (on either side). Out of play. */
+  bloomed: boolean;
 }
 
 export interface Clue {
@@ -21,9 +36,11 @@ export type Phase = "clue" | "guess" | "won" | "lost";
 export type LossReason = "amanita" | "outOfDays";
 
 export type GameEvent =
-  | { type: "clue"; day: number; clue: Clue }
-  | { type: "reveal"; day: number; index: number; word: string; kind: CardKind }
-  | { type: "endGuessing"; day: number }
+  | { type: "clue"; day: number; by: Seat; clue: Clue }
+  /** `side` is the clue giver: `kind` is the card's kind on their side of the key. */
+  | { type: "reveal"; day: number; index: number; word: string; side: Seat; kind: CardKind }
+  | { type: "endGuessing"; day: number; by: Seat }
+  | { type: "pass"; day: number; by: Seat }
   | { type: "won"; day: number; daysLeft: number }
   | { type: "lost"; day: number; reason: LossReason };
 
@@ -31,13 +48,18 @@ export interface GameState {
   rules: RulesConfig;
   cards: Card[];
   phase: Phase;
-  /** Current day, starting at 1. */
+  /** Current day (turn), starting at 1. */
   day: number;
   hitPoints: number;
+  /**
+   * In the "clue" phase, who gives the next clue (null on day 1: whoever has
+   * a good clue first). In the "guess" phase, who gave the current clue.
+   */
+  clueGiver: Seat | null;
   clue: Clue | null;
-  /** Guesses the Seeker may still make this turn. */
-  guessesLeft: number;
-  /** Guesses made so far this turn (the Seeker must make at least one). */
+  /** Picks the guesser may still make this turn, or null for no limit. */
+  guessesLeft: number | null;
+  /** Picks made so far this turn (the guesser must make at least one). */
   guessesMade: number;
   lossReason: LossReason | null;
   log: GameEvent[];
@@ -46,13 +68,8 @@ export interface GameState {
 export type Action =
   | { type: "giveClue"; word: string; count: number }
   | { type: "guess"; index: number }
-  | { type: "endGuessing" };
-
-/** Which role may perform each action. */
-export const ACTION_ROLE: Record<Action["type"], Role> = {
-  giveClue: "clueGiver",
-  guess: "seeker",
-  endGuessing: "seeker",
-};
+  | { type: "endGuessing" }
+  /** Day 1 only: let the partner give the first clue. */
+  | { type: "pass" };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };

@@ -2,9 +2,9 @@
 
 ## Overview
 
-Clueflower is a cooperative word-association game played in the browser: two Gardeners trade one-word clues to grow a garden of flowers while avoiding weeds and one deadly toadstool.
+Clueflower is a cooperative word-association game played in the browser: two Gardeners take turns giving one-word clues to grow a garden of flowers while avoiding weeds and deadly toadstools.
 
-The board is a grid of word cards. A secret key says what each card hides:
+The board is a grid of word cards. A secret key with two sides, one per Gardener, says what each card hides:
 
 - **Flowers (green)**: beautiful flowers and plants. Finding all of them wins the game.
 - **Weeds (brown)**: a wrong guess. It ends the turn.
@@ -12,31 +12,46 @@ The board is a grid of word cards. A secret key says what each card hides:
 
 Modes:
 
-- **Solo**: one player and an AI Gardener (Claude). The player chooses whether they give clues or guess.
+- **Solo**: one player and an AI Gardener (Claude). Both give clues and both guess.
 - **Duo**: two players online, one room link.
 - **Later**: picture mode (images instead of words), more players, and rule variants such as bigger boards and hit points.
 
 The mechanics follow the familiar clue-and-guess genre, but the name, theme, word list and art are all our own. We never use another game's name or assets.
 
-## Rules (base game, v0)
+## Rules (base game, v1)
 
-The two Gardeners win together by finding every flower before the season's days run out. One is the **Clue Giver** (sees the key), the other is the **Seeker** (sees only the words). Roles swap between games, never during one.
+The two Gardeners win together by finding every flower before the season's days run out. There are no fixed roles: each day one Gardener gives a clue (the **Clue Giver**) and the other picks cards (the **Seeker**), and they take turns.
 
-| Card | Count (default) | When the Seeker picks it |
+Each Gardener sees all 25 words and **their own side of the key**, never their partner's. Your side marks the cards your partner must find when *you* give a clue:
+
+| Your side of the key | Count (default) | When your partner picks it during your clue |
 | --- | --- | --- |
-| Flower | 9 | It blooms; the Seeker may keep guessing |
-| Weed | 15 | The turn ends |
-| Amanita muscaria | 1 | The game is lost |
+| Flower | 9 | It blooms; your partner may keep picking |
+| Weed | 13 | The turn ends |
+| Amanita muscaria | 3 | The game is lost |
+
+The two sides overlap, and a card's kind on your side is a hint about your partner's:
+
+| Card on side A / side B | Cards |
+| --- | --- |
+| Flower / flower | 3 |
+| Flower / weed, and weed / flower | 5 each |
+| Flower / Amanita, and Amanita / flower | 1 each |
+| Amanita / Amanita | 1 |
+| Amanita / weed, and weed / Amanita | 1 each |
+| Weed / weed | 7 |
+
+So there are 15 flowers to find in all (9 per side, 3 shared).
 
 A turn (one "day"):
 
-1. The Clue Giver gives one word and a number, for example *petal 3*. The word may not be on the board, or contain or be contained in a board word.
-2. The Seeker picks cards one at a time. They must pick at least one, and at most the number + 1.
-3. Each flower lets them keep going; they may stop whenever they like.
-4. A weed ends the turn. The Amanita ends the game.
-5. The day ends and the next one starts.
+1. On day 1, whoever has a good clue first gives it (or hands the first clue to their partner). After that the Gardeners alternate.
+2. The Clue Giver gives one word and a number, for example *petal 3*, pointing to flowers on their own side. The word may not be on the board, or contain or be contained in a board word that has not bloomed. The number is at most their flowers left.
+3. The Seeker picks cards one at a time, judged by the **Clue Giver's** side. They must pick at least one. A flower blooms and they may keep going, with no limit; they may stop whenever they like.
+4. A weed ends the turn. The card stays in play for the other direction (it may be a flower on the other side), but cannot be picked again for the same Clue Giver. An Amanita ends the game.
+5. The day ends and the other Gardener gives the next clue. Once all of one Gardener's flowers have bloomed, they have nothing left to clue, so their partner gives every remaining clue.
 
-The Gardeners win when all flowers have bloomed, and lose on the Amanita or when the last day ends with flowers left. The score is the number of days left over. The default season is 6 days.
+The Gardeners win when all 15 flowers have bloomed, and lose on an Amanita or when the 9th day ends with flowers left. The score is the number of days left over. There is no "sudden death" round after the last day (yet).
 
 Every number above lives in the rules config (see [Rules engine and variants](#rules-engine-and-variants)), so playtesting can tune it without code changes.
 
@@ -61,19 +76,19 @@ TypeScript everywhere, one repo, with the game rules written once and shared by 
 
 ## Architecture
 
-The room's Durable Object is the only place the full key exists. Browsers send actions over a WebSocket; the room checks them with the rules engine and sends each player back only the view their role allows.
+The room's Durable Object is the only place both sides of the key exist. Browsers send actions over a WebSocket; the room checks them with the rules engine and sends each player back only their own view: their side of the key, plus what picks have revealed.
 
 ```mermaid
 flowchart LR
   subgraph B["Browsers"]
     direction TB
-    CG["Clue Giver's browser<br/>sees words and kinds"]
-    SK["Seeker's browser<br/>sees words only"]
+    CG["Gardener A's browser<br/>words and side A of the key"]
+    SK["Gardener B's browser<br/>words and side B of the key"]
   end
   subgraph CF["Cloudflare"]
     direction TB
     W["Worker<br/>serves the app, POST /api/rooms"]
-    R["Room Durable Object, one per game<br/>full state and key, rules engine,<br/>viewFor(role) strips hidden kinds"]
+    R["Room Durable Object, one per game<br/>full state and both key sides, rules engine,<br/>viewFor(seat) sends one side only"]
     G["Guard Durable Object<br/>visitor limits, daily AI budget"]
   end
   C["Claude API<br/>Solo only"]
@@ -86,7 +101,7 @@ flowchart LR
   R -->|"AI turn"| C
 ```
 
-The Seeker's page never holds the hidden card kinds, so opening the browser's dev tools reveals nothing.
+A Gardener's page never holds their partner's side of the key, so opening the browser's dev tools reveals nothing.
 
 ```
 clueflower/
@@ -106,30 +121,34 @@ clueflower/
 
 The rules are pure functions in `packages/shared`: no network, no clock, no randomness except a seeded generator passed in. That makes them easy to test and lets the client reuse them, for example to check a clue before sending it.
 
-- `createGame(rules, words, rng)` deals a board and a key.
-- `applyAction(state, action)` returns the next state or an error. Actions: `giveClue`, `guess`, `endGuessing`.
-- `viewFor(state, role)` returns what one player may see. The Seeker's view never contains hidden card kinds.
+- `createGame(rules, words, rng)` deals a board and both sides of the key.
+- `applyAction(state, seat, action)` returns the next state or an error. Seats are `"a"` and `"b"`; the engine checks that the seat may act. Actions: `giveClue`, `guess`, `endGuessing`, and `pass` (hand the first clue to the partner).
+- `viewFor(state, seat)` returns what one player may see: their own side of the key, plus the partner's kinds only where a pick revealed them. Both sides are shown once the game ends.
 
 Every tunable number lives in one `RulesConfig` object:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `cardCount` | 25 | Cards on the board |
-| `flowers` | 9 | Flower cards |
-| `amanitas` | 1 | Amanita cards |
-| `days` | 6 | Turns in a season |
-| `extraGuesses` | 1 | Guesses allowed beyond the clue's number |
+| `flowers` | 9 | Flowers on each side of the key |
+| `amanitas` | 3 | Amanitas on each side |
+| `sharedFlowers` | 3 | Cards that are flowers on both sides |
+| `sharedAmanitas` | 1 | Cards that are Amanitas on both sides |
+| `flowerAmanitas` | 1 | Per side: flowers that are an Amanita on the other side |
+| `days` | 9 | Turns in a season |
+| `extraGuesses` | `null` | Picks allowed beyond the clue's number; `null` means no limit |
 | `hitPoints` | 1 | Gardener health at the start |
 | `amanitaDamage` | 1 | Health lost per Amanita |
 
-Weeds fill the rest of the board. With the defaults, one Amanita loses the game, as in the base rules. The variants we want to try are config changes: a 36-card board with 3 Amanitas and 3 hit points is `{ cardCount: 36, amanitas: 3, hitPoints: 3 }`. A variant that needs new behaviour (say, weeds that spread) adds a field and a rule in one place, covered by a test.
+Weeds fill the rest of each side; `keyLayout(rules)` derives the full overlap table above. With the defaults, one Amanita loses the game, as in the base rules. The variants we want to try are config changes: a 36-card board with 3 hit points is `{ cardCount: 36, hitPoints: 3 }`, and capping picks at the number plus one is `{ extraGuesses: 1 }`. A variant that needs new behaviour (say, weeds that spread) adds a field and a rule in one place, covered by a test.
 
 ## AI Gardener
 
-In Solo mode Claude plays the other role, called from the room's Durable Object through the Claude API. It is a partner, not an opponent.
+In Solo mode Claude is the other Gardener (seat `b`), called from the room's Durable Object through the Claude API. It is a partner, not an opponent. It only ever receives its own view: its side of the key, never the human's.
 
-- **As Clue Giver** it receives the Clue Giver's view (all words and kinds, what has bloomed) and returns `{ clue, count, targets }`.
-- **As Seeker** it receives the Seeker's view and the clue, and returns an ordered list of guesses. The room plays them one at a time and stops when the turn ends.
+- **On day 1** it waits: the human gives the first clue or hands it over.
+- **Giving a clue**, it receives its side of the key (flowers, weeds and Amanitas still in play) and returns `{ clue, count, targets }`.
+- **Picking**, it receives the clue, its own side of the key and the overlap table, since a card's kind on its side hints at the human's (an Amanita on its side is the riskiest pick). It returns an ordered list of picks; the room plays them one at a time and stops when the turn ends. If the day then passes to the AI, it gives the next clue straight away.
 - Answers come back as JSON matching a schema (structured outputs), checked again by the rules engine. An illegal clue, such as a word on the board, triggers one retry, then the practice bot.
 - Models: Claude Sonnet 5.5 gives clues (the hard job: one word that links several flowers and stays clear of the Amanita), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
 - Server-side refusal fallbacks are on for models that support them (Sonnet, Opus), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
@@ -172,8 +191,8 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 
 ## Open questions
 
-- [ ] Is 6 days right for 9 flowers? Tune after the first playtests.
-- [ ] Should a weed cost more than ending the turn (for example, one day lost)?
+- [ ] Is 9 days right for 15 flowers? Tune after the first playtests.
+- [ ] Add a "sudden death" round when the days run out (pick without clues; any weed loses)?
 - [ ] Word list: English only at first, or French too?
 - [ ] Accounts and saved stats, or anonymous rooms only?
 - [ ] Are Sonnet (clues) and Haiku (guesses) good enough, and which effort levels feel best?

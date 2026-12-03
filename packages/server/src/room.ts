@@ -1,17 +1,18 @@
 import {
-  ACTION_ROLE,
   type Action,
   applyAction,
   createGame,
   type CreateRoomRequest,
   type GameMode,
   type GameState,
+  guesserOf,
   isGameOver,
   type Result,
   type Rng,
-  type Role,
   type RoomView,
   type RulesConfig,
+  type Seat,
+  SEATS,
   viewFor,
   WORDS,
 } from "@clueflower/shared";
@@ -27,7 +28,7 @@ export interface RoomState {
   id: string;
   mode: GameMode;
   rules: RulesConfig;
-  seats: Record<Role, SeatState>;
+  seats: Record<Seat, SeatState>;
   game: GameState | null;
   /** Increments with every new game, so a slow AI turn can tell it is stale. */
   gameNumber: number;
@@ -50,8 +51,6 @@ export interface RoomDeps {
   aiPickDelayMs?: number;
 }
 
-const ROLES = ["clueGiver", "seeker"] as const;
-const other = (role: Role): Role => (role === "clueGiver" ? "seeker" : "clueGiver");
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function deal(rules: RulesConfig, rng: Rng): GameState {
@@ -60,7 +59,10 @@ function deal(rules: RulesConfig, rng: Rng): GameState {
   return result.value;
 }
 
-/** A fresh room. Solo rooms are dealt at once; Duo rooms wait for the second Gardener. */
+/**
+ * A fresh room. The creator sits at seat "a". Solo rooms seat the AI at "b"
+ * and are dealt at once; Duo rooms wait for the second Gardener.
+ */
 export function newRoomState(
   id: string,
   req: CreateRoomRequest,
@@ -68,10 +70,10 @@ export function newRoomState(
   rng: Rng,
   now = Date.now(),
 ): RoomState {
-  const seats = {
-    [req.role]: { playerId: req.playerId, isAi: false },
-    [other(req.role)]: { playerId: null, isAi: req.mode === "solo" },
-  } as Record<Role, SeatState>;
+  const seats: Record<Seat, SeatState> = {
+    a: { playerId: req.playerId, isAi: false },
+    b: { playerId: null, isAi: req.mode === "solo" },
+  };
   return {
     id,
     mode: req.mode,
@@ -97,75 +99,75 @@ export class RoomLogic {
     this.rng = deps.rng ?? Math.random;
   }
 
-  roleOf(playerId: string): Role | null {
-    return ROLES.find((r) => this.state.seats[r].playerId === playerId) ?? null;
+  seatOf(playerId: string): Seat | null {
+    return SEATS.find((s) => this.state.seats[s].playerId === playerId) ?? null;
   }
 
   /** Seats a player, or recognises a returning one. */
-  join(playerId: string): Result<Role> {
-    let role = this.roleOf(playerId);
-    if (!role) {
-      const free = ROLES.find((r) => !this.state.seats[r].isAi && this.state.seats[r].playerId === null);
+  join(playerId: string): Result<Seat> {
+    let seat = this.seatOf(playerId);
+    if (!seat) {
+      const free = SEATS.find((s) => !this.state.seats[s].isAi && this.state.seats[s].playerId === null);
       if (!free) return { ok: false, error: "This garden already has two Gardeners." };
       this.state.seats[free].playerId = playerId;
-      role = free;
+      seat = free;
     }
     this.touch();
     if (!this.state.game && this.isFull()) this.startGame();
     else this.deps.onChange();
-    return { ok: true, value: role };
+    return { ok: true, value: seat };
   }
 
   act(playerId: string, action: Action): Result<null> {
     if (!this.state.game) return { ok: false, error: "The game has not started yet." };
-    const role = this.roleOf(playerId);
-    if (!role) return { ok: false, error: "You are not a Gardener in this room." };
-    if (ACTION_ROLE[action.type] !== role) return { ok: false, error: "It is your partner's move." };
-    const result = this.apply(action);
+    const seat = this.seatOf(playerId);
+    if (!seat) return { ok: false, error: "You are not a Gardener in this room." };
+    const result = this.apply(seat, action);
     if (result.ok) void this.runAiTurn();
     return result;
   }
 
   rematch(playerId: string): Result<null> {
     if (!this.state.game) return { ok: false, error: "No game to replay." };
-    if (!this.roleOf(playerId)) return { ok: false, error: "You are not a Gardener in this room." };
+    if (!this.seatOf(playerId)) return { ok: false, error: "You are not a Gardener in this room." };
     if (!isGameOver(this.state.game)) return { ok: false, error: "The current game is still running." };
-    // Swap roles, so whoever saw the key last time seeks this time.
-    const { clueGiver, seeker } = this.state.seats;
-    this.state.seats = { clueGiver: seeker, seeker: clueGiver };
     this.startGame();
     return { ok: true, value: null };
   }
 
-  viewFor(role: Role): RoomView {
+  viewFor(you: Seat): RoomView {
     const { seats, game } = this.state;
-    const hasAi = ROLES.some((r) => seats[r].isAi);
+    const hasAi = SEATS.some((s) => seats[s].isAi);
     return {
       roomId: this.state.id,
       mode: this.state.mode,
-      you: { role },
-      seats: ROLES.map((r) => {
-        const seat = seats[r];
+      you: { seat: you },
+      seats: SEATS.map((s) => {
+        const seat = seats[s];
         return {
-          role: r,
+          seat: s,
           isAi: seat.isAi,
           occupied: seat.isAi || seat.playerId !== null,
           connected: seat.isAi || (seat.playerId !== null && this.deps.isConnected(seat.playerId)),
         };
       }),
-      game: game ? viewFor(game, role) : null,
+      game: game ? viewFor(game, you) : null,
       ai: hasAi ? { kind: this.deps.ai.kind, thinking: this.aiThinking, error: this.state.aiError } : null,
     };
   }
 
-  /** Plays the AI's move if it is the AI's turn. Safe to call at any time. */
+  /**
+   * Plays the AI's move if it is the AI's turn. Safe to call at any time.
+   * On day 1 nobody is chosen to give the first clue: the AI waits for the
+   * human to give one or to hand it over.
+   */
   async runAiTurn(): Promise<void> {
-    const role = ROLES.find((r) => this.state.seats[r].isAi);
+    const seat = SEATS.find((s) => this.state.seats[s].isAi);
     const game = this.state.game;
-    if (!role || !game || this.aiThinking) return;
-    const aiMoves =
-      (role === "clueGiver" && game.phase === "clue") || (role === "seeker" && game.phase === "guess");
-    if (!aiMoves) return;
+    if (!seat || !game || this.aiThinking) return;
+    const givesClue = game.phase === "clue" && game.clueGiver === seat;
+    const picks = guesserOf(game) === seat;
+    if (!givesClue && !picks) return;
 
     const gameNumber = this.state.gameNumber;
     const day = game.day;
@@ -175,20 +177,23 @@ export class RoomLogic {
     this.aiThinking = true;
     this.state.aiError = null;
     this.deps.onChange();
+    let played = false;
     try {
-      if (role === "clueGiver") {
-        const clue = await this.withFallback((ai) => ai.giveClue(viewFor(game, "clueGiver")));
-        if (stillCurrent()) this.apply({ type: "giveClue", word: clue.word, count: clue.count });
+      const view = viewFor(game, seat);
+      if (givesClue) {
+        const clue = await this.withFallback((ai) => ai.giveClue(view));
+        if (stillCurrent()) this.apply(seat, { type: "giveClue", word: clue.word, count: clue.count });
       } else {
-        const picks = await this.withFallback((ai) => ai.chooseGuesses(viewFor(game, "seeker")));
-        for (const index of picks) {
+        const chosen = await this.withFallback((ai) => ai.chooseGuesses(view));
+        for (const index of chosen) {
           if (!stillCurrent() || this.state.game?.phase !== "guess") break;
           await sleep(this.deps.aiPickDelayMs ?? 900);
           if (!stillCurrent()) break;
-          this.apply({ type: "guess", index });
+          this.apply(seat, { type: "guess", index });
         }
-        if (stillCurrent() && this.state.game?.phase === "guess") this.apply({ type: "endGuessing" });
+        if (stillCurrent() && this.state.game?.phase === "guess") this.apply(seat, { type: "endGuessing" });
       }
+      played = true;
     } catch (error) {
       this.state.aiError = this.deps.describeError(error);
       console.error("[ai] turn failed:", error);
@@ -196,6 +201,8 @@ export class RoomLogic {
       this.aiThinking = false;
       this.deps.onChange();
     }
+    // After picking, the AI often gives the next clue too.
+    if (played) await this.runAiTurn();
   }
 
   private async withFallback<T>(move: (ai: AiGardener) => Promise<T>): Promise<T> {
@@ -218,9 +225,9 @@ export class RoomLogic {
     void this.runAiTurn();
   }
 
-  private apply(action: Action): Result<null> {
+  private apply(seat: Seat, action: Action): Result<null> {
     if (!this.state.game) return { ok: false, error: "The game has not started yet." };
-    const result = applyAction(this.state.game, action);
+    const result = applyAction(this.state.game, seat, action);
     if (!result.ok) return result;
     this.state.game = result.value;
     this.touch();
@@ -229,7 +236,7 @@ export class RoomLogic {
   }
 
   private isFull(): boolean {
-    return ROLES.every((r) => this.state.seats[r].isAi || this.state.seats[r].playerId !== null);
+    return SEATS.every((s) => this.state.seats[s].isAi || this.state.seats[s].playerId !== null);
   }
 
   private touch(): void {

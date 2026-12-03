@@ -1,18 +1,24 @@
-import type { GameEvent, GameView } from "@clueflower/shared";
+import type { GameEvent, GameView, RoomView } from "@clueflower/shared";
+import { partnerOf } from "@clueflower/shared";
+import { who } from "../names.js";
 import { KIND_ICON } from "./Board.js";
 
-function describe(event: GameEvent): string {
+function describe(event: GameEvent, room: RoomView): string {
   switch (event.type) {
     case "clue":
-      return `Clue: ${event.clue.word.toUpperCase()} ${event.clue.count}`;
-    case "reveal":
+      return `${who(room, event.by).Name}: ${event.clue.word.toUpperCase()} ${event.clue.count}`;
+    case "reveal": {
+      const side = event.side === room.you.seat ? "your" : `${who(room, event.side).name}'s`;
       return event.kind === "flower"
         ? `${KIND_ICON.flower} ${event.word} bloomed`
         : event.kind === "weed"
-          ? `${KIND_ICON.weed} ${event.word} was a weed`
-          : `${KIND_ICON.amanita} ${event.word} was the Amanita!`;
+          ? `${KIND_ICON.weed} ${event.word} was a weed on ${side} side`
+          : `${KIND_ICON.amanita} ${event.word} was an Amanita on ${side} side!`;
+    }
     case "endGuessing":
-      return "The Seeker rested for the day";
+      return `${who(room, event.by).Name} stopped for the day`;
+    case "pass":
+      return `${who(room, event.by).Name} let ${who(room, partnerOf(event.by)).name} give the first clue`;
     case "won":
       return "🌼 Every flower bloomed";
     case "lost":
@@ -20,7 +26,7 @@ function describe(event: GameEvent): string {
   }
 }
 
-export function GardenLog({ game }: { game: GameView }) {
+export function GardenLog({ room, game }: { room: RoomView; game: GameView }) {
   if (game.log.length === 0) return null;
   return (
     <details className="garden-log" open>
@@ -28,7 +34,7 @@ export function GardenLog({ game }: { game: GameView }) {
       <ol>
         {game.log.map((event, i) => (
           <li key={i} className={event.type}>
-            <span className="day">Day {event.day}</span> {describe(event)}
+            <span className="day">Day {event.day}</span> {describe(event, room)}
           </li>
         ))}
       </ol>

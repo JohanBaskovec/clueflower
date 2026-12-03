@@ -29,7 +29,9 @@ export class GardenRoomObject extends DurableObject<Env> {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get<RoomState>("room");
-      if (saved) this.attach(saved);
+      // Rooms saved under the first rules (Clue Giver and Seeker seats) cannot be resumed.
+      if (saved && !("a" in saved.seats)) await ctx.storage.deleteAll();
+      else if (saved) this.attach(saved);
     });
   }
 
@@ -151,12 +153,12 @@ export class GardenRoomObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(state.lastActivity + DAY);
   }
 
-  /** Sends every connected Gardener the view their role allows, never more. */
+  /** Sends every connected Gardener their own view (their side of the key), never more. */
   private broadcast(): void {
     if (!this.logic) return;
     for (const ws of this.openSockets()) {
-      const role = this.logic.roleOf(this.playerOf(ws) ?? "");
-      if (role) this.send(ws, { type: "room", room: this.logic.viewFor(role) });
+      const seat = this.logic.seatOf(this.playerOf(ws) ?? "");
+      if (seat) this.send(ws, { type: "room", room: this.logic.viewFor(seat) });
     }
   }
 

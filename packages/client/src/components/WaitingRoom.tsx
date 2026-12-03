@@ -23,8 +23,7 @@ export function WaitingRoom({ room }: { room: RoomView }) {
         <button type="button" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
       </div>
       <p className="muted">
-        Garden code: <strong>{room.roomId}</strong> · You are the{" "}
-        {room.you.role === "clueGiver" ? "Clue Giver" : "Seeker"}.
+        Garden code: <strong>{room.roomId}</strong>
       </p>
     </div>
   );

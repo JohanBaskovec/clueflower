@@ -55,16 +55,7 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .banner.warning { background: #fff4d6; border: 1px solid #ecd58f; }
 
 /* Home */
-.role-picker { border: none; padding: 0; margin: 24px 0 16px; display: flex; gap: 8px; flex-wrap: wrap; }
-.role-picker legend { font-weight: 700; margin-bottom: 8px; }
-.role-picker label {
-  border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px;
-  cursor: pointer; background: var(--surface);
-}
-.role-picker label.selected { border-color: var(--leaf); background: var(--flower-tint); }
-.role-picker input { position: absolute; opacity: 0; pointer-events: none; }
-.role-picker label:focus-within { outline: 2px solid var(--leaf); outline-offset: 2px; }
-.mode-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.mode-buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
 .how-to { margin-top: 32px; max-width: 60ch; }
 .how-to summary { cursor: pointer; font-weight: 700; }
 .how-to li { margin: 6px 0; }
@@ -94,18 +85,29 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .card-icon { font-size: 1.1em; line-height: 1; }
 .card.clickable:hover { transform: translateY(-2px); border-color: var(--leaf); }
 
-/* The Clue Giver sees the key as tinted borders on hidden cards. */
-.card.hidden.flower { border-color: var(--flower); background: var(--flower-tint); }
-.card.hidden.weed { border-color: #c9b597; }
-.card.hidden.amanita { border-color: var(--amanita); box-shadow: inset 0 0 0 2px var(--amanita-red); }
-.card.hidden .card-icon { opacity: 0.6; font-size: 0.9em; }
+/* Your side of the key, as tints on cards still in play. */
+.card.mine-flower { border-color: var(--flower); background: var(--flower-tint); }
+.card.mine-weed { border-color: #c9b597; }
+.card.mine-amanita { border-color: var(--amanita); box-shadow: inset 0 0 0 2px var(--amanita-red); }
+.card .card-icon { opacity: 0.6; font-size: 0.9em; }
 
-.card.revealed { animation: bloom 0.45s ease-out; }
-.card.revealed .card-icon { font-size: 1.8em; }
-.card.revealed .card-word { font-size: 0.8em; }
-.card.revealed.flower { background: var(--flower); border-color: var(--flower); color: white; }
-.card.revealed.weed { background: var(--weed-tint); border-color: var(--weed); color: var(--weed); }
-.card.revealed.amanita { background: var(--amanita); border-color: var(--amanita-red); color: white; }
+.card.bloomed, .card.poisoned { animation: bloom 0.45s ease-out; box-shadow: none; }
+.card.bloomed .card-icon, .card.poisoned .card-icon { opacity: 1; font-size: 1.8em; }
+.card.bloomed .card-word, .card.poisoned .card-word { font-size: 0.8em; }
+.card.bloomed { background: var(--flower); border-color: var(--flower); color: white; }
+.card.poisoned { background: var(--amanita); border-color: var(--amanita-red); color: white; }
+
+/* Weeds already picked: bottom left for your side, bottom right for your partner's. */
+.badge {
+  position: absolute; bottom: 3px; font-size: 0.85em; line-height: 1;
+  background: var(--weed-tint); border: 1px solid var(--weed); border-radius: 999px; padding: 2px 4px;
+}
+.badge.weed-you { left: 3px; }
+.badge.weed-them { right: 3px; }
+.badge.theirs { top: 3px; right: 3px; bottom: auto; background: var(--surface); border-color: var(--line); }
+.board-legend { font-size: 0.85rem; margin: 8px 0 0; }
+.legend-badge { background: var(--weed-tint); border: 1px solid var(--weed); border-radius: 999px; padding: 0 4px; }
+.or { margin: 12px 0 0; color: var(--muted); }
 
 @keyframes bloom {
   0% { transform: scale(0.85) rotateY(90deg); }
@@ -146,4 +148,7 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 @media (max-width: 560px) {
   .board { gap: 4px; }
   .card { border-radius: 6px; padding: 2px; }
+  .badge { font-size: 0.7em; padding: 1px 2px; bottom: 1px; }
+  .badge.weed-you { left: 1px; }
+  .badge.weed-them { right: 1px; }
 }

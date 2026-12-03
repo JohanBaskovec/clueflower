@@ -1,6 +1,6 @@
 # Clueflower
 
-A cooperative word-association game for the browser. Two Gardeners trade one-word clues to grow a garden of flowers, avoiding weeds and the deadly Amanita muscaria.
+A cooperative word-association game for the browser. Two Gardeners, each seeing a different side of the garden key, take turns giving one-word clues to grow a garden of 15 flowers in 9 days, avoiding weeds and the deadly Amanita muscaria.
 
 - **Solo**: play with an AI Gardener (Claude) as your partner.
 - **Duo**: share a room link and play with a friend.
@@ -90,7 +90,7 @@ packages/client   React + Vite UI
 
 Key ideas:
 
-- **The server is authoritative.** Only the room's Durable Object holds the full key. Each player receives `viewFor(state, role)`, so the Seeker's browser never sees hidden card kinds.
+- **The server is authoritative.** Only the room's Durable Object holds both sides of the key. Each player receives `viewFor(state, seat)`, so a browser never sees the partner's side.
 - **Rules are pure functions** in `packages/shared/src/game.ts`, driven by a `RulesConfig` object (`packages/shared/src/rules.ts`). Variants such as bigger boards or hit points are config changes.
 - **Room logic is transport-free** (`packages/server/src/room.ts`) and unit-tested; the Durable Object (`src/durable/gardenRoom.ts`) only adds storage and WebSockets.
 - **The API key stays on the server** as a Worker secret. The client never talks to the Claude API.

@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  type Action,
   applyAction,
+  type CardKind,
   createGame,
   DEFAULT_RULES,
-  flowersRemaining,
+  flowersLeftFor,
   type GameState,
   type RulesConfig,
+  type Seat,
   seededRng,
+  totalFlowersLeft,
   validateClue,
   viewFor,
   WORDS,
-  type Action,
 } from "./index.js";
 
 function newGame(rules: RulesConfig = DEFAULT_RULES, seed = 1): GameState {
@@ -19,46 +22,102 @@ function newGame(rules: RulesConfig = DEFAULT_RULES, seed = 1): GameState {
   return result.value;
 }
 
-function play(state: GameState, ...actions: Action[]): GameState {
+function play(state: GameState, ...moves: [Seat, Action][]): GameState {
   let current = state;
-  for (const action of actions) {
-    const result = applyAction(current, action);
-    if (!result.ok) throw new Error(`${action.type}: ${result.error}`);
+  for (const [seat, action] of moves) {
+    const result = applyAction(current, seat, action);
+    if (!result.ok) throw new Error(`${seat} ${action.type}: ${result.error}`);
     current = result.value;
   }
   return current;
 }
 
-const indexesOf = (state: GameState, kind: string) =>
-  state.cards.flatMap((c, i) => (c.kind === kind && !c.revealed ? [i] : []));
+/** Cards still in play for `side` whose kinds on sides a and b match. */
+function find(state: GameState, side: Seat, a: CardKind | "*", b: CardKind | "*"): number[] {
+  return state.cards.flatMap((c, i) =>
+    !c.bloomed && !c.revealed[side] && (a === "*" || c.key.a === a) && (b === "*" || c.key.b === b)
+      ? [i]
+      : [],
+  );
+}
 
 /** A clue word that is never on the board. */
-const clue = (count: number): Action => ({ type: "giveClue", word: "zzzyx", count });
+const clue = (count = 1): Action => ({ type: "giveClue", word: "zzzyx", count });
+const pick = (index: number | undefined): Action => {
+  if (index === undefined) throw new Error("no such card");
+  return { type: "guess", index };
+};
 
 describe("createGame", () => {
-  it("deals the configured number of each card", () => {
+  it("deals each side 9 flowers, 13 weeds and 3 Amanitas", () => {
     const state = newGame();
     expect(state.cards).toHaveLength(25);
-    expect(indexesOf(state, "flower")).toHaveLength(9);
-    expect(indexesOf(state, "amanita")).toHaveLength(1);
-    expect(indexesOf(state, "weed")).toHaveLength(15);
+    for (const side of ["a", "b"] as const) {
+      const count = (kind: CardKind) => state.cards.filter((c) => c.key[side] === kind).length;
+      expect([count("flower"), count("weed"), count("amanita")]).toEqual([9, 13, 3]);
+    }
     expect(new Set(state.cards.map((c) => c.word)).size).toBe(25);
+  });
+
+  it("overlaps the two sides: 3 shared flowers, 1 shared Amanita, 1 flower that is the other's Amanita", () => {
+    const state = newGame();
+    expect(find(state, "a", "flower", "flower")).toHaveLength(3);
+    expect(find(state, "a", "amanita", "amanita")).toHaveLength(1);
+    expect(find(state, "a", "flower", "amanita")).toHaveLength(1);
+    expect(find(state, "a", "amanita", "flower")).toHaveLength(1);
+    expect(find(state, "a", "amanita", "weed")).toHaveLength(1);
+    expect(find(state, "a", "weed", "amanita")).toHaveLength(1);
+    expect(totalFlowersLeft(state)).toBe(15);
+  });
+
+  it("starts on day 1 of 9 with nobody chosen to give the first clue", () => {
+    const state = newGame();
+    expect(state).toMatchObject({ phase: "clue", day: 1, clueGiver: null });
+    expect(state.rules.days).toBe(9);
   });
 
   it("is reproducible with the same seed", () => {
     expect(newGame(DEFAULT_RULES, 42).cards).toEqual(newGame(DEFAULT_RULES, 42).cards);
   });
 
-  it("supports a bigger variant board", () => {
-    const state = newGame({ ...DEFAULT_RULES, cardCount: 36, amanitas: 3, hitPoints: 3 });
-    expect(state.cards).toHaveLength(36);
-    expect(indexesOf(state, "amanita")).toHaveLength(3);
-    expect(state.hitPoints).toBe(3);
+  it("rejects a key that does not fit", () => {
+    expect(createGame({ ...DEFAULT_RULES, flowers: 20 }, WORDS, seededRng(1)).ok).toBe(false);
+    expect(createGame({ ...DEFAULT_RULES, sharedFlowers: 10 }, WORDS, seededRng(1)).ok).toBe(false);
+  });
+});
+
+describe("who gives clues", () => {
+  it("lets either Gardener give the first clue, then the other picks", () => {
+    const state = play(newGame(), ["b", clue()]);
+    expect(state).toMatchObject({ phase: "guess", clueGiver: "b" });
+    expect(applyAction(state, "b", pick(0)).ok).toBe(false);
+    expect(applyAction(state, "a", clue()).ok).toBe(false);
   });
 
-  it("rejects impossible rules", () => {
-    const result = createGame({ ...DEFAULT_RULES, flowers: 30 }, WORDS, seededRng(1));
-    expect(result.ok).toBe(false);
+  it("lets a Gardener hand the first clue to their partner", () => {
+    const state = play(newGame(), ["a", { type: "pass" }]);
+    expect(state.clueGiver).toBe("b");
+    expect(applyAction(state, "a", clue()).ok).toBe(false);
+    expect(applyAction(state, "b", { type: "pass" }).ok).toBe(false);
+  });
+
+  it("alternates the clue giver each day", () => {
+    let state = play(newGame(), ["a", clue()]);
+    state = play(state, ["b", pick(find(state, "a", "weed", "*")[0])]);
+    expect(state).toMatchObject({ phase: "clue", day: 2, clueGiver: "b" });
+    state = play(state, ["b", clue()], ["a", pick(find(state, "b", "*", "weed")[0])]);
+    expect(state).toMatchObject({ day: 3, clueGiver: "a" });
+  });
+
+  it("gives every clue to the partner once a Gardener's flowers have all bloomed", () => {
+    let state = play(newGame(), ["a", clue(9)]);
+    for (const index of find(state, "a", "flower", "*")) state = play(state, ["b", pick(index)]);
+    expect(flowersLeftFor(state, "a")).toBe(0);
+    // Finding a's last flower ends the day by itself, and b keeps the clues from then on.
+    expect(state).toMatchObject({ phase: "clue", day: 2, clueGiver: "b" });
+    state = play(state, ["b", clue()], ["a", pick(find(state, "b", "*", "weed")[0])]);
+    expect(state).toMatchObject({ day: 3, clueGiver: "b" });
+    expect(applyAction(state, "a", clue()).ok).toBe(false);
   });
 });
 
@@ -66,121 +125,143 @@ describe("clues", () => {
   it("rejects words on the board and words containing them", () => {
     const state = newGame();
     const boardWord = state.cards[0]!.word;
-    expect(validateClue(state, { word: boardWord.toLowerCase(), count: 1 })).toMatch(/on the board/);
-    expect(validateClue(state, { word: `${boardWord}ish`, count: 1 })).toMatch(/too close/);
+    expect(validateClue(state.cards, 9, { word: boardWord.toLowerCase(), count: 1 })).toMatch(/on the board/);
+    expect(validateClue(state.cards, 9, { word: `${boardWord}ish`, count: 1 })).toMatch(/too close/);
   });
 
-  it("rejects multi-word clues and out-of-range numbers", () => {
+  it("allows words of bloomed cards", () => {
+    let state = play(newGame(), ["a", clue()]);
+    const flower = find(state, "a", "flower", "*")[0]!;
+    state = play(state, ["b", pick(flower)]);
+    expect(validateClue(state.cards, 8, { word: state.cards[flower]!.word, count: 1 })).toBeNull();
+  });
+
+  it("limits the number to the clue giver's own flowers left", () => {
     const state = newGame();
-    expect(validateClue(state, { word: "two words", count: 1 })).not.toBeNull();
-    expect(validateClue(state, { word: "zzzyx", count: 0 })).not.toBeNull();
-    expect(validateClue(state, { word: "zzzyx", count: 10 })).not.toBeNull();
-    expect(validateClue(state, { word: "zzzyx", count: 9 })).toBeNull();
-  });
-
-  it("allows count + extraGuesses guesses", () => {
-    const state = play(newGame(), clue(2));
-    expect(state.phase).toBe("guess");
-    expect(state.guessesLeft).toBe(3);
+    expect(validateClue(state.cards, 9, { word: "two words", count: 1 })).not.toBeNull();
+    expect(validateClue(state.cards, 9, { word: "zzzyx", count: 0 })).not.toBeNull();
+    expect(validateClue(state.cards, 9, { word: "zzzyx", count: 10 })).not.toBeNull();
+    expect(validateClue(state.cards, 9, { word: "zzzyx", count: 9 })).toBeNull();
   });
 });
 
-describe("guessing", () => {
-  it("keeps the turn going on a flower", () => {
-    let state = play(newGame(), clue(2));
-    state = play(state, { type: "guess", index: indexesOf(state, "flower")[0]! });
+describe("picking", () => {
+  it("judges each pick by the clue giver's side of the key", () => {
+    let state = play(newGame(), ["a", clue()]);
+    // A flower for b but a weed for a: a weed, because a gave the clue.
+    state = play(state, ["b", pick(find(state, "a", "weed", "flower")[0])]);
+    expect(state.phase).toBe("clue");
+    expect(state.log.at(-1)).toMatchObject({ type: "reveal", side: "a", kind: "weed" });
+  });
+
+  it("keeps the turn going on a flower, with no limit by default", () => {
+    let state = play(newGame(), ["a", clue(1)]);
+    const flowers = find(state, "a", "flower", "*");
+    state = play(state, ["b", pick(flowers[0])], ["b", pick(flowers[1])], ["b", pick(flowers[2])]);
     expect(state.phase).toBe("guess");
-    expect(flowersRemaining(state)).toBe(8);
+    expect(totalFlowersLeft(state)).toBe(12);
   });
 
-  it("ends the day on a weed", () => {
-    let state = play(newGame(), clue(2));
-    state = play(state, { type: "guess", index: indexesOf(state, "weed")[0]! });
-    expect(state.phase).toBe("clue");
-    expect(state.day).toBe(2);
+  it("caps picks at the number plus extraGuesses when set", () => {
+    let state = play(newGame({ ...DEFAULT_RULES, extraGuesses: 1 }), ["a", clue(1)]);
+    const flowers = find(state, "a", "flower", "*");
+    state = play(state, ["b", pick(flowers[0])], ["b", pick(flowers[1])]);
+    expect(state).toMatchObject({ phase: "clue", day: 2 });
   });
 
-  it("ends the day when guesses run out", () => {
-    let state = play(newGame(), clue(1));
-    const flowers = indexesOf(state, "flower");
-    state = play(state, { type: "guess", index: flowers[0]! }, { type: "guess", index: flowers[1]! });
-    expect(state.phase).toBe("clue");
-    expect(state.day).toBe(2);
+  it("leaves a weed in play for the other side", () => {
+    let state = play(newGame(), ["a", clue()]);
+    const card = find(state, "a", "weed", "flower")[0]!;
+    state = play(state, ["b", pick(card)]);
+    expect(state.cards[card]).toMatchObject({ bloomed: false, revealed: { a: true, b: false } });
+    // b now gives the clue and a can still find it as b's flower.
+    state = play(state, ["b", clue()], ["a", pick(card)]);
+    expect(state.cards[card]!.bloomed).toBe(true);
   });
 
-  it("loses at once on the Amanita with default rules", () => {
-    let state = play(newGame(), clue(1));
-    state = play(state, { type: "guess", index: indexesOf(state, "amanita")[0]! });
-    expect(state.phase).toBe("lost");
-    expect(state.lossReason).toBe("amanita");
+  it("refuses a card already picked for the same clue giver", () => {
+    let state = play(newGame(), ["a", clue()]);
+    const card = find(state, "a", "weed", "weed")[0]!;
+    state = play(state, ["b", pick(card)], ["b", clue()], ["a", pick(find(state, "b", "*", "weed")[0])]);
+    state = play(state, ["a", clue()]);
+    expect(applyAction(state, "b", pick(card)).ok).toBe(false);
+  });
+
+  it("loses at once on an Amanita from the clue giver's side", () => {
+    let state = play(newGame(), ["a", clue()]);
+    state = play(state, ["b", pick(find(state, "a", "amanita", "flower")[0])]);
+    expect(state).toMatchObject({ phase: "lost", lossReason: "amanita" });
   });
 
   it("only costs a hit point when the Gardeners have more", () => {
-    let state = newGame({ ...DEFAULT_RULES, amanitas: 2, hitPoints: 2 });
-    state = play(state, clue(1), { type: "guess", index: indexesOf(state, "amanita")[0]! });
-    expect(state.phase).toBe("clue");
-    expect(state.hitPoints).toBe(1);
-    state = play(state, clue(1), { type: "guess", index: indexesOf(state, "amanita")[0]! });
-    expect(state.phase).toBe("lost");
+    let state = play(newGame({ ...DEFAULT_RULES, hitPoints: 2 }), ["a", clue()]);
+    state = play(state, ["b", pick(find(state, "a", "amanita", "weed")[0])]);
+    expect(state).toMatchObject({ phase: "clue", hitPoints: 1 });
   });
 
-  it("requires one guess before stopping", () => {
-    const state = play(newGame(), clue(1));
-    expect(applyAction(state, { type: "endGuessing" }).ok).toBe(false);
-  });
-
-  it("rejects actions in the wrong phase", () => {
-    const state = newGame();
-    expect(applyAction(state, { type: "guess", index: 0 }).ok).toBe(false);
-    expect(applyAction(play(state, clue(1)), clue(1)).ok).toBe(false);
+  it("requires one pick before stopping, and only from the guesser", () => {
+    let state = play(newGame(), ["a", clue()]);
+    expect(applyAction(state, "b", { type: "endGuessing" }).ok).toBe(false);
+    state = play(state, ["b", pick(find(state, "a", "flower", "*")[0])]);
+    expect(applyAction(state, "a", { type: "endGuessing" }).ok).toBe(false);
+    state = play(state, ["b", { type: "endGuessing" }]);
+    expect(state).toMatchObject({ phase: "clue", day: 2, clueGiver: "b" });
   });
 
   it("never mutates the previous state", () => {
-    const state = play(newGame(), clue(1));
+    const state = play(newGame(), ["a", clue()]);
     const before = JSON.parse(JSON.stringify(state));
-    play(state, { type: "guess", index: 0 });
+    play(state, ["b", pick(0)]);
     expect(state).toEqual(before);
   });
 });
 
 describe("end of game", () => {
-  it("wins when every flower blooms, scoring the days left", () => {
-    let state = play(newGame(), clue(9));
-    for (const index of indexesOf(state, "flower")) {
-      state = play(state, { type: "guess", index });
-    }
+  it("wins when all 15 flowers bloom, scoring the days left", () => {
+    let state = play(newGame(), ["a", clue(9)]);
+    for (const index of find(state, "a", "flower", "*")) state = play(state, ["b", pick(index)]);
+    state = play(state, ["b", clue(6)]);
+    for (const index of find(state, "b", "*", "flower")) state = play(state, ["a", pick(index)]);
     expect(state.phase).toBe("won");
-    expect(state.log.at(-1)).toEqual({ type: "won", day: 1, daysLeft: 5 });
+    expect(state.log.at(-1)).toEqual({ type: "won", day: 2, daysLeft: 7 });
   });
 
-  it("loses when the last day ends with flowers left", () => {
-    let state = newGame({ ...DEFAULT_RULES, days: 2 });
-    for (let day = 0; day < 2; day++) {
-      state = play(state, clue(1), { type: "guess", index: indexesOf(state, "weed")[0]! });
+  it("loses when the 9th day ends with flowers left", () => {
+    let state = newGame();
+    for (let day = 1; day <= 9; day++) {
+      const giver: Seat = day % 2 ? "a" : "b";
+      const guesser: Seat = giver === "a" ? "b" : "a";
+      const weed = state.cards.findIndex((c) => !c.revealed[giver] && c.key[giver] === "weed");
+      state = play(state, [giver, clue()], [guesser, pick(weed)]);
     }
-    expect(state.phase).toBe("lost");
-    expect(state.lossReason).toBe("outOfDays");
+    expect(state).toMatchObject({ phase: "lost", lossReason: "outOfDays" });
   });
 });
 
 describe("viewFor", () => {
-  it("hides unrevealed kinds from the Seeker only", () => {
-    let state = play(newGame(), clue(1));
-    const flower = indexesOf(state, "flower")[0]!;
-    state = play(state, { type: "guess", index: flower });
-
-    const seeker = viewFor(state, "seeker");
-    expect(seeker.cards[flower]!.kind).toBe("flower");
-    expect(seeker.cards.filter((c) => c.kind !== null)).toHaveLength(1);
-    expect(JSON.stringify(seeker.cards)).not.toContain("amanita");
-
-    const giver = viewFor(state, "clueGiver");
-    expect(giver.cards.every((c) => c.kind !== null)).toBe(true);
+  it("shows each Gardener only their own side of the key", () => {
+    const state = newGame();
+    for (const seat of ["a", "b"] as const) {
+      const view = viewFor(state, seat);
+      expect(view.cards.map((c) => c.yours)).toEqual(state.cards.map((c) => c.key[seat]));
+      expect(view.cards.every((c) => c.theirs === null)).toBe(true);
+      expect(JSON.stringify(view)).not.toContain('"key"');
+    }
   });
 
-  it("shows the whole key to everyone once the game ends", () => {
-    let state = play(newGame(), clue(1));
-    state = play(state, { type: "guess", index: indexesOf(state, "amanita")[0]! });
-    expect(viewFor(state, "seeker").cards.every((c) => c.kind !== null)).toBe(true);
+  it("reveals the partner's kind only where a pick showed it", () => {
+    let state = play(newGame(), ["a", clue()]);
+    const card = find(state, "a", "weed", "flower")[0]!;
+    state = play(state, ["b", pick(card)]);
+    const b = viewFor(state, "b");
+    expect(b.cards[card]).toMatchObject({ yours: "flower", theirs: "weed", pickedForThem: true });
+    expect(b.cards.filter((c) => c.theirs !== null)).toHaveLength(1);
+    expect(viewFor(state, "a").cards[card]).toMatchObject({ yours: "weed", theirs: null, pickedForYou: true });
+  });
+
+  it("shows both sides once the game ends", () => {
+    let state = play(newGame(), ["a", clue()]);
+    state = play(state, ["b", pick(find(state, "a", "amanita", "*")[0])]);
+    expect(viewFor(state, "b").cards.every((c) => c.theirs !== null)).toBe(true);
   });
 });

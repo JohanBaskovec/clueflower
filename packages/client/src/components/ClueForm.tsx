@@ -1,10 +1,10 @@
-import { flowersRemaining, type GameView, validateClue } from "@clueflower/shared";
+import { type GameView, validateClue } from "@clueflower/shared";
 import { type FormEvent, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 
 export function ClueForm({ game }: { game: GameView }) {
   const connection = useConnection();
-  const remaining = flowersRemaining(game);
+  const remaining = game.yourFlowersLeft;
   const [word, setWord] = useState("");
   const [chosenCount, setCount] = useState(2);
   const count = Math.max(1, Math.min(chosenCount, remaining));
@@ -14,7 +14,7 @@ export function ClueForm({ game }: { game: GameView }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const clue = { word: word.trim(), count };
-    const problem = validateClue(game, clue);
+    const problem = validateClue(game.cards, remaining, clue);
     if (problem) return setError(problem);
     setSending(true);
     const serverError = await connection.sendAction({ type: "giveClue", ...clue });

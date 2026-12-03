@@ -13,13 +13,13 @@ export function createPracticeBot(rng: Rng = Math.random): AiGardener {
     async giveClue(view: GameView): Promise<Clue> {
       for (const word of CLUE_WORDS) {
         const clue = { word, count: 1 };
-        if (validateClue(view, clue) === null) return clue;
+        if (validateClue(view.cards, view.yourFlowersLeft, clue) === null) return clue;
       }
       throw new Error("The practice bot found no legal clue.");
     },
     async chooseGuesses(view: GameView): Promise<number[]> {
-      const hidden = view.cards.flatMap((c, i) => (c.revealed ? [] : [i]));
-      const pick = hidden[Math.floor(rng() * hidden.length)];
+      const open = view.cards.flatMap((c, i) => (c.bloomed || c.pickedForThem ? [] : [i]));
+      const pick = open[Math.floor(rng() * open.length)];
       if (pick === undefined) throw new Error("No card left to pick.");
       return [pick];
     },

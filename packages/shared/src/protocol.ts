@@ -1,4 +1,4 @@
-import type { Action, Role } from "./types.js";
+import type { Action, Seat } from "./types.js";
 import type { GameView } from "./view.js";
 
 /**
@@ -14,7 +14,7 @@ export type GameMode = "solo" | "duo";
 export type Ack<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export interface SeatView {
-  role: Role;
+  seat: Seat;
   isAi: boolean;
   /** A human seat with nobody in it yet, or whose player dropped. */
   connected: boolean;
@@ -24,7 +24,7 @@ export interface SeatView {
 export interface RoomView {
   roomId: string;
   mode: GameMode;
-  you: { role: Role };
+  you: { seat: Seat };
   seats: SeatView[];
   /** null while the room waits for its second Gardener. */
   game: GameView | null;
@@ -33,7 +33,6 @@ export interface RoomView {
 
 export interface CreateRoomRequest {
   mode: GameMode;
-  role: Role;
   playerId: string;
 }
 
@@ -41,7 +40,7 @@ export type CreateRoomResponse = Ack<{ roomId: string }>;
 
 export type ClientMessage =
   | { type: "action"; id: number; action: Action }
-  /** Starts a new game in the same room, with roles swapped. */
+  /** Starts a new game in the same room, once the current one is over. */
   | { type: "rematch"; id: number };
 
 export type ServerMessage =

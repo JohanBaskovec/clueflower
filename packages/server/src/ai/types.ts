@@ -1,10 +1,13 @@
 import type { Clue, GameView } from "@clueflower/shared";
 
-/** The AI partner in Solo mode. It only ever receives its own role's view. */
+/**
+ * The AI partner in Solo mode. It only ever receives its own Gardener's view:
+ * its side of the key, never the human's.
+ */
 export interface AiGardener {
   readonly kind: "claude" | "practice";
-  /** Called with the Clue Giver's view while the phase is "clue". */
+  /** Called when the AI gives today's clue. */
   giveClue(view: GameView): Promise<Clue>;
-  /** Called with the Seeker's view while the phase is "guess". Returns card indexes, best first. */
+  /** Called when the AI picks cards for its partner's clue. Returns card indexes, best first. */
   chooseGuesses(view: GameView): Promise<number[]>;
 }

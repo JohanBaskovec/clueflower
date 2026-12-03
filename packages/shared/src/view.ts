@@ -1,17 +1,27 @@
-import { clone } from "./game.js";
-import type { CardKind, GameState, Role } from "./types.js";
+import { flowersLeftFor } from "./game.js";
+import { type CardKind, type GameState, partnerOf, type Seat } from "./types.js";
 
 export interface CardView {
   word: string;
-  revealed: boolean;
-  /** null when this player may not know what the card hides. */
-  kind: CardKind | null;
+  /** Your side of the key: what your partner should find when you give a clue. */
+  yours: CardKind;
+  /** Your partner's side: null until it is revealed or the game ends. */
+  theirs: CardKind | null;
+  /** Picked while you gave the clue (its kind on your side is known to both). */
+  pickedForYou: boolean;
+  /** Picked while your partner gave the clue. */
+  pickedForThem: boolean;
+  bloomed: boolean;
 }
 
-/** What one player is allowed to see. Safe to send to that player's browser. */
+/** What one Gardener is allowed to see. Safe to send to that player's browser. */
 export interface GameView extends Omit<GameState, "cards"> {
-  role: Role;
+  you: Seat;
   cards: CardView[];
+  /** Your own flowers still to find (the most your clue's number can be). */
+  yourFlowersLeft: number;
+  /** All of your partner's flowers have bloomed, so you give every clue. */
+  partnerDone: boolean;
 }
 
 export function isGameOver(game: { phase: GameState["phase"] }): boolean {
@@ -19,18 +29,31 @@ export function isGameOver(game: { phase: GameState["phase"] }): boolean {
 }
 
 /**
- * The Seeker never receives the kind of an unrevealed card while the game
- * is running. Once it ends, everyone sees the full key.
+ * A Gardener sees their own side of the key, plus whatever picks have
+ * revealed of their partner's side. The partner's unrevealed kinds never
+ * leave the server while the game runs. Once it ends, both sides are shown.
  */
-export function viewFor(state: GameState, role: Role): GameView {
-  const showAll = role === "clueGiver" || isGameOver(state);
+export function viewFor(state: GameState, seat: Seat): GameView {
+  const partner = partnerOf(seat);
+  const over = isGameOver(state);
+  const { cards, ...rest } = state;
   return {
-    ...clone(state),
-    role,
-    cards: state.cards.map((card) => ({
+    ...(JSON.parse(JSON.stringify(rest)) as Omit<GameState, "cards">),
+    you: seat,
+    cards: cards.map((card) => ({
       word: card.word,
-      revealed: card.revealed,
-      kind: showAll || card.revealed ? card.kind : null,
+      yours: card.key[seat],
+      theirs: over || card.revealed[partner] ? card.key[partner] : null,
+      pickedForYou: card.revealed[seat],
+      pickedForThem: card.revealed[partner],
+      bloomed: card.bloomed,
     })),
+    yourFlowersLeft: flowersLeftFor(state, seat),
+    partnerDone: flowersLeftFor(state, partner) === 0,
   };
+}
+
+/** Cards the guesser may still pick for the given clue giver. */
+export function canPickFor(card: CardView, giverIsPartner: boolean): boolean {
+  return !card.bloomed && !(giverIsPartner ? card.pickedForThem : card.pickedForYou);
 }

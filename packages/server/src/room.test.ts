@@ -5,17 +5,18 @@ import { createPracticeBot } from "./ai/practiceBot.js";
 import type { AiGardener } from "./ai/types.js";
 import { newRoomState, RoomLogic } from "./room.js";
 
-const firstHidden = async (view: GameView) => [view.cards.findIndex((c) => !c.revealed)];
+const firstOpen = async (view: GameView) => [view.cards.findIndex((c) => !c.bloomed && !c.pickedForThem)];
+const CLUE = { type: "giveClue", word: "zzzyx", count: 1 } as const;
 
-function room(mode: "solo" | "duo", role: "clueGiver" | "seeker", ai: Partial<AiGardener> = {}) {
+function room(mode: "solo" | "duo", ai: Partial<AiGardener> = {}) {
   const gardener: AiGardener = {
     kind: "claude",
     giveClue: async (): Promise<Clue> => ({ word: "zzzyx", count: 1 }),
-    chooseGuesses: firstHidden,
+    chooseGuesses: firstOpen,
     ...ai,
   };
   const onChange = vi.fn();
-  const state = newRoomState("ABCD", { mode, role, playerId: "alice-123" }, DEFAULT_RULES, seededRng(7));
+  const state = newRoomState("ABCD", { mode, playerId: "alice-123" }, DEFAULT_RULES, seededRng(7));
   const logic = new RoomLogic(state, {
     ai: gardener,
     fallbackAi: createPracticeBot(seededRng(3)),
@@ -32,76 +33,94 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 describe("RoomLogic", () => {
   it("waits for the second Gardener in Duo, then deals", () => {
-    const { logic, state } = room("duo", "clueGiver");
-    expect(logic.join("alice-123")).toEqual({ ok: true, value: "clueGiver" });
+    const { logic, state } = room("duo");
+    expect(logic.join("alice-123")).toEqual({ ok: true, value: "a" });
     expect(state.game).toBeNull();
-    expect(logic.join("bob-45678")).toEqual({ ok: true, value: "seeker" });
+    expect(logic.join("bob-45678")).toEqual({ ok: true, value: "b" });
     expect(state.game).not.toBeNull();
     expect(logic.join("carol-999").ok).toBe(false);
   });
 
   it("gives a returning player their old seat", () => {
-    const { logic } = room("duo", "seeker");
+    const { logic } = room("duo");
     logic.join("bob-45678");
-    expect(logic.join("alice-123")).toEqual({ ok: true, value: "seeker" });
+    expect(logic.join("alice-123")).toEqual({ ok: true, value: "a" });
   });
 
-  it("only lets each role make its own moves", () => {
-    const { logic } = room("duo", "clueGiver");
+  it("lets whoever has a clue start, then only the partner picks", () => {
+    const { logic } = room("duo");
     logic.join("bob-45678");
-    expect(logic.act("bob-45678", { type: "giveClue", word: "zzzyx", count: 1 }).ok).toBe(false);
-    expect(logic.act("alice-123", { type: "giveClue", word: "zzzyx", count: 1 }).ok).toBe(true);
+    expect(logic.act("bob-45678", CLUE).ok).toBe(true);
+    expect(logic.act("alice-123", CLUE).ok).toBe(false);
+    expect(logic.act("bob-45678", { type: "guess", index: 0 }).ok).toBe(false);
     expect(logic.act("mallory-1", { type: "guess", index: 0 }).ok).toBe(false);
   });
 
-  it("never sends hidden kinds to the Seeker", () => {
-    const { logic } = room("duo", "clueGiver");
+  it("sends each Gardener only their own side of the key", () => {
+    const { logic, state } = room("duo");
     logic.join("bob-45678");
-    expect(logic.viewFor("seeker").game?.cards.every((c) => c.kind === null)).toBe(true);
-    expect(logic.viewFor("clueGiver").game?.cards.every((c) => c.kind !== null)).toBe(true);
+    for (const seat of ["a", "b"] as const) {
+      const view = logic.viewFor(seat).game!;
+      expect(view.cards.map((c) => c.yours)).toEqual(state.game!.cards.map((c) => c.key[seat]));
+      expect(view.cards.every((c) => c.theirs === null)).toBe(true);
+    }
   });
 
-  it("lets the AI give a clue in Solo when the human seeks", async () => {
-    const giveClue = vi.fn(async () => ({ word: "zzzyx", count: 2 }));
-    const { logic, state } = room("solo", "seeker", { giveClue });
+  it("lets the human start in Solo: the AI waits on day 1", async () => {
+    const giveClue = vi.fn(async () => ({ word: "zzzyx", count: 1 }));
+    const { logic, state } = room("solo", { giveClue });
     logic.join("alice-123");
     await logic.runAiTurn();
-    expect(giveClue).toHaveBeenCalledOnce();
-    expect(state.game?.clue).toEqual({ word: "zzzyx", count: 2 });
+    expect(giveClue).not.toHaveBeenCalled();
+    expect(state.game?.phase).toBe("clue");
   });
 
-  it("lets the AI guess in Solo after the human's clue", async () => {
-    const { logic, state } = room("solo", "clueGiver");
+  it("lets the AI give the first clue when the human hands it over", async () => {
+    const giveClue = vi.fn(async () => ({ word: "zzzyx", count: 2 }));
+    const { logic, state } = room("solo", { giveClue });
     logic.join("alice-123");
-    logic.act("alice-123", { type: "giveClue", word: "zzzyx", count: 1 });
+    expect(logic.act("alice-123", { type: "pass" }).ok).toBe(true);
     await flush();
-    expect(state.game?.cards.some((c) => c.revealed)).toBe(true);
-    expect(state.game?.phase).not.toBe("guess");
+    expect(giveClue).toHaveBeenCalledOnce();
+    expect(state.game).toMatchObject({ phase: "guess", clueGiver: "b", clue: { word: "zzzyx", count: 2 } });
+  });
+
+  it("lets the AI pick after the human's clue, then give the next clue", async () => {
+    const giveClue = vi.fn(async () => ({ word: "zzzyx", count: 1 }));
+    let weedForA = -1;
+    const { logic, state } = room("solo", { giveClue, chooseGuesses: async () => [weedForA] });
+    logic.join("alice-123");
+    weedForA = state.game!.cards.findIndex((c) => c.key.a === "weed");
+    logic.act("alice-123", CLUE);
+    await flush();
+    expect(state.game?.cards[weedForA]?.revealed.a).toBe(true);
+    expect(state.game).toMatchObject({ day: 2, phase: "guess", clueGiver: "b" });
+    expect(giveClue).toHaveBeenCalledOnce();
   });
 
   it("falls back to the practice bot and tells the players why", async () => {
     const giveClue = vi.fn(async (): Promise<Clue> => {
       throw new AiLimitError("Claude has helped as many gardens as it can today.");
     });
-    const { logic, state } = room("solo", "seeker", { giveClue });
+    const { logic, state } = room("solo", { giveClue });
     logic.join("alice-123");
-    await logic.runAiTurn();
+    logic.act("alice-123", { type: "pass" });
+    await flush();
     expect(state.game?.phase).toBe("guess");
-    expect(logic.viewFor("seeker").ai?.error).toMatch(/as many gardens/);
+    expect(logic.viewFor("a").ai?.error).toMatch(/as many gardens/);
   });
 
-  it("swaps roles on a rematch", () => {
-    const { logic, state } = room("duo", "clueGiver");
+  it("deals a new game on a rematch", () => {
+    const { logic, state } = room("duo");
     logic.join("bob-45678");
     state.game!.phase = "lost";
     expect(logic.rematch("alice-123").ok).toBe(true);
-    expect(state.seats.seeker.playerId).toBe("alice-123");
-    expect(state.seats.clueGiver.playerId).toBe("bob-45678");
+    expect(state.game).toMatchObject({ phase: "clue", day: 1, clueGiver: null });
     expect(state.gameNumber).toBe(2);
   });
 
   it("refuses a rematch while the game runs", () => {
-    const { logic } = room("duo", "clueGiver");
+    const { logic } = room("duo");
     logic.join("bob-45678");
     expect(logic.rematch("alice-123").ok).toBe(false);
   });
