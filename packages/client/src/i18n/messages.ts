@@ -81,10 +81,9 @@ export interface Messages {
   clueForm: {
     clue: string;
     placeholder: string;
-    for: string;
-    give: string;
+    /** The button; `n` is the cards tapped for the clue (its number). */
+    give: (n: number) => string;
     draft: string;
-    targets: (words: string, n: number) => string;
   };
   turn: {
     won: (daysLeft: number) => string;
@@ -211,10 +210,8 @@ const en: Messages = {
   clueForm: {
     clue: "Clue",
     placeholder: "one word",
-    for: "For",
-    give: "Give clue",
+    give: (n) => `Give clue for ${n} card${n === 1 ? "" : "s"}`,
     draft: "Get your next clue ready: you can give it on your turn.",
-    targets: (words, n) => `${words} (${n})`,
   },
   turn: {
     won: (d) => `The garden is in full bloom! ${d} ${plural(d, "day", "days")} to spare.`,
@@ -336,10 +333,8 @@ const fr: Messages = {
   clueForm: {
     clue: "Indice",
     placeholder: "un mot",
-    for: "Pour",
-    give: "Donner l'indice",
+    give: (n) => `Donner l'indice pour ${n} carte${n > 1 ? "s" : ""}`,
     draft: `Prépare ton prochain indice${nb}: tu pourras le donner à ton tour.`,
-    targets: (words, n) => `${words} (${n})`,
   },
   turn: {
     won: (d) => `Le jardin est en pleine floraison${nb}! ${d} ${plural(d, "jour", "jours")} d'avance.`,

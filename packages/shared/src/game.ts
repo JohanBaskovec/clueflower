@@ -182,15 +182,15 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Resul
 }
 
 /**
- * Checks the cards a clue is meant for: at least one, no repeats, and each
- * one of the giver's own flowers that has not bloomed.
+ * Checks the cards a clue is meant for: no repeats, and each one of the
+ * giver's own flowers that has not bloomed. A player's clue may have none
+ * (its number is then 0); the AI partner's clues must have at least one.
  */
 export function validateTargets(
   cards: readonly { bloomed: boolean }[],
   isOwnFlower: (index: number) => boolean,
   targets: readonly number[],
 ): Problem | null {
-  if (targets.length === 0) return problem("clueNoTargets");
   if (new Set(targets).size !== targets.length) return problem("clueTarget");
   for (const index of targets) {
     const card = cards[index];
@@ -214,7 +214,8 @@ function giveClue(state: GameState, seat: Seat, word: string, targets: number[])
 
   state.clueGiver = seat;
   state.clue = clue;
-  state.guessesLeft = state.rules.extraGuesses === null ? null : clue.count + state.rules.extraGuesses;
+  // At least one pick, even for a clue with no targets.
+  state.guessesLeft = state.rules.extraGuesses === null ? null : Math.max(1, clue.count + state.rules.extraGuesses);
   state.guessesMade = 0;
   state.phase = "guess";
   state.log.push({ type: "clue", day: state.day, by: seat, clue, targets: [...targets] });

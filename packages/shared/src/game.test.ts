@@ -390,15 +390,21 @@ describe("clue targets", () => {
     expect(next.log.at(-1)).toEqual({ type: "clue", day: 1, by: "a", clue: { word: "zzzyx", count: 3 }, targets });
   });
 
-  it("refuses no targets, repeats, and cards that are not the giver's flowers", () => {
+  it("refuses repeats and cards that are not the giver's flowers", () => {
     const state = newGame();
     const [flower] = ownFlowers(state, "a");
     const weed = find(state, "a", "weed", "*")[0]!;
     const give = (targets: number[]) => applyAction(state, "a", { type: "giveClue", word: "zzzyx", targets });
-    expect(give([])).toEqual({ ok: false, error: { code: "clueNoTargets" } });
     expect(give([flower!, flower!])).toEqual({ ok: false, error: { code: "clueTarget" } });
     expect(give([weed])).toEqual({ ok: false, error: { code: "clueTarget" } });
     expect(give([99])).toEqual({ ok: false, error: { code: "clueTarget" } });
+  });
+
+  it("accepts a clue with no targets: its number is 0, and the Seeker still picks", () => {
+    let state = play(newGame({ ...DEFAULT_RULES, extraGuesses: 0 }), ["a", { type: "giveClue", word: "zzzyx", targets: [] }]);
+    expect(state).toMatchObject({ phase: "guess", clue: { word: "zzzyx", count: 0 }, guessesLeft: 1 });
+    state = play(state, ["b", pick(find(state, "a", "flower", "*")[0])]);
+    expect(state).toMatchObject({ phase: "clue", day: 2 });
   });
 
   it("refuses a flower that has already bloomed", () => {

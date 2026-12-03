@@ -13,7 +13,6 @@ export type ProblemCode =
   | "clueOnBoard"
   | "clueTooClose"
   | "clueCount"
-  | "clueNoTargets"
   | "clueEmpty"
   | "clueTarget"
   // Turns
@@ -79,7 +78,6 @@ const TEXTS: Record<Language, Texts> = {
     clueOnBoard: '"{word}" is on the board.',
     clueTooClose: '"{word}" is too close to "{card}", which is on the board.',
     clueCount: "The number must be between 1 and {max}.",
-    clueNoTargets: "Tap the flowers on the board that your clue is for.",
     clueEmpty: "Type a clue first.",
     clueTarget: "A clue can only point to your own flowers that have not bloomed.",
     notClueTime: "It is not time for a clue.",
@@ -131,7 +129,6 @@ const TEXTS: Record<Language, Texts> = {
     clueOnBoard: "« {word} » est sur le plateau.",
     clueTooClose: "« {word} » est trop proche de « {card} », qui est sur le plateau.",
     clueCount: "Le nombre doit être entre 1 et {max}.",
-    clueNoTargets: "Touche les fleurs du plateau que ton indice désigne.",
     clueEmpty: "Tape d'abord un indice.",
     clueTarget: "Un indice ne peut désigner que tes propres fleurs qui n'ont pas encore éclos.",
     notClueTime: "Ce n'est pas le moment de donner un indice.",

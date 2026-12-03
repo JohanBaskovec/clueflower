@@ -27,8 +27,7 @@ export function ClueForm({ game, clue }: { game: GameView; clue: ClueDraft }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!canSend) return;
-    // Players are trusted with their clue word: nothing is checked but the targets.
-    if (targets.length === 0) return setError({ code: "clueNoTargets" });
+    // Players are trusted with their clue: it may even point to no card (its number is then 0).
     setSending(true);
     const serverError = await connection.sendAction({ type: "giveClue", word: word.trim(), targets: [...targets] });
     setSending(false);
@@ -39,28 +38,22 @@ export function ClueForm({ game, clue }: { game: GameView; clue: ClueDraft }) {
   return (
     <form className={`clue-form${canSend ? "" : " draft"}`} onSubmit={submit}>
       {!canSend && <p className="muted draft-note">{t.clueForm.draft}</p>}
-      <label>
-        {t.clueForm.clue}
-        <input
-          value={word}
-          onChange={(e) => clue.setWord(e.target.value)}
-          placeholder={t.clueForm.placeholder}
-          lang={game.language}
-          autoComplete="off"
-          autoFocus={canSend}
-        />
-      </label>
-      {targets.length > 0 && (
-        <p className="clue-targets" aria-live="polite">
-          <span className="muted">{t.clueForm.for}</span>{" "}
-          <strong lang={game.language}>
-            {t.clueForm.targets(targets.map((i) => game.cards[i]?.word ?? "").join(", "), targets.length)}
-          </strong>
-        </p>
-      )}
-      <button type="submit" className="primary" disabled={!canSend || sending || !word.trim() || targets.length === 0}>
-        {t.clueForm.give}
-      </button>
+      <div className="clue-row">
+        <label>
+          {t.clueForm.clue}
+          <input
+            value={word}
+            onChange={(e) => clue.setWord(e.target.value)}
+            placeholder={t.clueForm.placeholder}
+            lang={game.language}
+            autoComplete="off"
+            autoFocus={canSend}
+          />
+        </label>
+        <button type="submit" className="primary" disabled={!canSend || sending || !word.trim()}>
+          {t.clueForm.give(targets.length)}
+        </button>
+      </div>
       {error && <p className="error">{describe(error)}</p>}
     </form>
   );

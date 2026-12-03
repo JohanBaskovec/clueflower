@@ -216,7 +216,6 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 }
 .card.bloomed .clue-tag { display: none; }
 
-.clue-targets { flex-basis: 100%; margin: 0; }
 .or { margin: 12px 0 0; color: var(--muted); }
 
 @keyframes bloom {
@@ -243,6 +242,11 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 }
 .clue-form input { width: 14rem; max-width: 100%; }
 .clue-form .error { flex-basis: 100%; }
+/* The clue word and its button stay side by side, even on a phone. */
+.clue-form .clue-row { flex-basis: 100%; display: flex; gap: 12px; align-items: flex-end; }
+.clue-form .clue-row label { flex: 1 1 8rem; min-width: 7rem; max-width: 14rem; }
+.clue-form .clue-row input { width: 100%; }
+.clue-form .clue-row button { flex: 0 1 auto; line-height: 1.2; }
 /* A clue prepared while your partner plays. */
 .clue-form.draft { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .clue-form .draft-note { flex-basis: 100%; margin: 0; }
