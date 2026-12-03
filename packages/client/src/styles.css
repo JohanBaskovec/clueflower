@@ -140,8 +140,9 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .board .card.bloomed { background: var(--card-bloomed); border-color: var(--card-bloomed); color: rgba(255, 255, 255, 0.8); }
 .board .card.poisoned { background: var(--amanita-red); border-color: var(--amanita-red); color: white; }
 
-/* Bloomed cards with a picture: the picture covers the whole card, word included. */
-.card.with-art {
+/* Bloomed cards with a picture: the picture covers the whole card, word included.
+   Scoped to .board and placed after .card.bloomed, whose background shorthand would reset the size. */
+.board .card.with-art {
   background-size: cover; background-position: center; background-repeat: no-repeat;
   padding: 0; overflow: hidden;
 }
