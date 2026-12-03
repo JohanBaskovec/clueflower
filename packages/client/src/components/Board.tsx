@@ -6,9 +6,21 @@ export const KIND_ICON: Record<CardKind, string> = { flower: "🌸", weed: "🌿
 const KIND_NAME: Record<CardKind, string> = { flower: "flower", weed: "weed", amanita: "Amanita" };
 
 /** Pictures for bloomed cards, given to the first cards to bloom in this order. */
-const CARD_ART = ["beets", "butternut", "cucumbers", "cabbage", "tomatoes", "carrots"].map(
-  (name) => `/cards/${name}.webp`,
-);
+const CARD_ART = [
+  "beets",
+  "butternut",
+  "cucumbers",
+  "cabbage",
+  "tomatoes",
+  "carrots",
+  "green-beans",
+  "peas",
+  "zucchini",
+  "flower-bed",
+  "radishes",
+  "peppers",
+  "rhubarb",
+].map((name) => `/cards/${name}.webp`);
 
 /** Card index → picture, following the order in which cards bloomed. */
 function artByCard(game: GameView): Map<number, string> {
@@ -28,10 +40,10 @@ export function Board({ game, partner }: Props) {
   const picking = canPickNow(game);
   const art = artByCard(game);
 
-  // Load the pictures early, so a card shows its picture as soon as it blooms.
+  // Load the next pictures in line early, so a card shows its picture as soon as it blooms.
   useEffect(() => {
-    for (const src of CARD_ART) new Image().src = src;
-  }, []);
+    for (const src of CARD_ART.slice(art.size, art.size + 2)) new Image().src = src;
+  }, [art.size]);
 
   async function pick(index: number) {
     setError(await connection.sendAction({ type: "guess", index }));
