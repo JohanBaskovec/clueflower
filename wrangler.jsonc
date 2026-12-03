@@ -1,7 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Lives at the repo root so Workers Builds' default `npx wrangler deploy` and
+  // `npx wrangler preview` find it. Paths are relative to this file.
   "name": "clueflower",
-  "main": "src/worker.ts",
+  "main": "packages/server/src/worker.ts",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
@@ -9,7 +11,7 @@
   // The built React app. The Worker only runs for /api/*; everything else is a
   // static file, and unknown paths fall back to index.html.
   "assets": {
-    "directory": "../client/dist",
+    "directory": "packages/client/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]

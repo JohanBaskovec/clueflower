@@ -8,6 +8,8 @@ Cooperative clue-and-guess word game with a garden theme. pnpm monorepo, TypeScr
 - `pnpm test`, `pnpm typecheck`, `pnpm build`: run across all packages
 - `pnpm run deploy`: build and deploy to Cloudflare (never `pnpm deploy`, a pnpm built-in)
 
+`wrangler.jsonc` and `.dev.vars` live at the repo root (Workers Builds runs `npx wrangler deploy` / `npx wrangler preview` there); the server package's scripts pass `--config ../../wrangler.jsonc`.
+
 The server is a Cloudflare Worker (`packages/server/src/worker.ts`) with one `GardenRoomObject` Durable Object per room and a global `Guard` Durable Object for rate limits and the daily AI budget.
 
 ## Rules for changes

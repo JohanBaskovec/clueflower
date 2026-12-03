@@ -1,5 +1,5 @@
 # Local secrets for `wrangler dev`. Copy to .dev.vars (git-ignored).
-# Production: `pnpm --filter @clueflower/server exec wrangler secret put ANTHROPIC_API_KEY`
+# Production: `pnpm exec wrangler secret put ANTHROPIC_API_KEY`
 
 # Claude API key from console.anthropic.com. Leave empty to play with the practice bot.
 ANTHROPIC_API_KEY=

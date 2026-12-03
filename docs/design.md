@@ -135,7 +135,7 @@ In Solo mode Claude plays the other role, called from the room's Durable Object 
 - Server-side refusal fallbacks are on for models that support them (Sonnet, Opus), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
 - Without an API key, or when the API fails, a simple practice bot plays and the players see why.
 
-**API access.** A Claude.ai Pro or Max subscription cannot be used by an app. The game needs a Claude API account at console.anthropic.com, billed per use. The key is a Worker secret (`wrangler secret put ANTHROPIC_API_KEY`), and locally lives in `packages/server/.dev.vars`.
+**API access.** A Claude.ai Pro or Max subscription cannot be used by an app. The game needs a Claude API account at console.anthropic.com, billed per use. The key is a Worker secret (`wrangler secret put ANTHROPIC_API_KEY`), and locally lives in `.dev.vars` at the repo root.
 
 **Cost.** A move sends about 1,500 tokens in and gets a few hundred to a few thousand tokens of thinking and answer back (thinking is billed as output). A clue from Sonnet 5.5 ($2 / $10 per million input / output tokens) costs one to three cents; a guess from Haiku 5.5 ($0.10 / $0.50) about a tenth of a cent. A full Solo game is roughly 6 to 12 moves.
 

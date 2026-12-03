@@ -12,5 +12,8 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "deploy": "pnpm --filter @clueflower/client build && pnpm --filter @clueflower/server run deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
   }
 }

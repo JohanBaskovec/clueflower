@@ -25,7 +25,7 @@ Open http://localhost:5173. `pnpm dev` runs Vite (with hot reload) and `wrangler
 Without an API key, the AI seat is filled by a practice bot (rule-abiding, but it picks at random). To play with Claude locally:
 
 1. Create an API key at https://console.anthropic.com (a Claude.ai subscription does not cover API use). Put it in a dedicated workspace with a monthly spend limit.
-2. Copy `packages/server/.dev.vars.example` to `packages/server/.dev.vars` and set `ANTHROPIC_API_KEY`.
+2. Copy `.dev.vars.example` to `.dev.vars` (both at the repo root) and set `ANTHROPIC_API_KEY`.
 3. Restart `pnpm dev`.
 
 ## Deploying to Cloudflare
@@ -33,11 +33,11 @@ Without an API key, the AI seat is filled by a practice bot (rule-abiding, but i
 One-time setup:
 
 ```bash
-pnpm --filter @clueflower/server exec wrangler login
+pnpm exec wrangler login
 ```
 
 ```bash
-pnpm --filter @clueflower/server exec wrangler secret put ANTHROPIC_API_KEY
+pnpm exec wrangler secret put ANTHROPIC_API_KEY
 ```
 
 Then, every time you want to ship:
@@ -46,7 +46,7 @@ Then, every time you want to ship:
 pnpm run deploy
 ```
 
-This builds the client and runs `wrangler deploy`. The game is served at `https://clueflower.<your-subdomain>.workers.dev`. The first deploy creates the Durable Objects; they use SQLite storage, which the Workers Free plan supports. To use your own domain, add a route or custom domain in the Cloudflare dashboard (Workers & Pages → clueflower → Settings → Domains & Routes).
+This builds the client and runs `wrangler deploy`. `wrangler.jsonc` sits at the repo root, so Cloudflare Workers Builds also works with its default commands (`pnpm run build`, then `npx wrangler deploy`, or `npx wrangler preview` on other branches). The game is served at `https://clueflower.<your-subdomain>.workers.dev`. The first deploy creates the Durable Objects; they use SQLite storage, which the Workers Free plan supports. To use your own domain, add a route or custom domain in the Cloudflare dashboard (Workers & Pages → clueflower → Settings → Domains & Routes).
 
 (Use `pnpm run deploy`, not `pnpm deploy`, which is a different built-in pnpm command.)
 
@@ -55,7 +55,7 @@ This builds the client and runs `wrangler deploy`. The game is served at `https:
 Claude API usage is capped in three layers:
 
 1. **Anthropic workspace spend limit**: the hard stop, set in the Claude Console. Requests fail once it's reached.
-2. **App-side budgets** in `packages/server/wrangler.jsonc` (`vars`), enforced before every Claude request:
+2. **App-side budgets** in `wrangler.jsonc` (`vars`), enforced before every Claude request:
 
    | Variable | Default | Meaning |
    | --- | --- | --- |
