@@ -35,5 +35,24 @@
     "AI_MAX_CALLS_PER_ROOM": "40",
     "SOLO_ROOMS_PER_VISITOR_PER_HOUR": "5",
     "ROOMS_PER_VISITOR_PER_HOUR": "30"
+  },
+
+  // Branch previews (`wrangler preview`, run by Workers Builds on non-production
+  // branches). Bindings and vars are not inherited from the top level, so they are
+  // repeated here. Previews use the practice bot and never call the Claude API.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        { "name": "ROOMS", "class_name": "GardenRoomObject" },
+        { "name": "GUARD", "class_name": "Guard" }
+      ]
+    },
+    "vars": {
+      "AI_MODE": "practice",
+      "AI_MAX_CALLS_PER_DAY": "0",
+      "AI_MAX_CALLS_PER_ROOM": "0",
+      "SOLO_ROOMS_PER_VISITOR_PER_HOUR": "5",
+      "ROOMS_PER_VISITOR_PER_HOUR": "30"
+    }
   }
 }

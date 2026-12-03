@@ -99,6 +99,7 @@ clueflower/
 - Each player gets an id saved in the browser, so a refresh or a dropped connection rejoins the same seat.
 - A room link like `/?room=K7QF` invites the second Gardener.
 - Rooms nobody has touched for a day are deleted by a Durable Object alarm.
+- Branch previews get their own `previews` block in `wrangler.jsonc` (bindings and vars are not inherited) and always use the practice bot.
 - Room rules live in a transport-free `RoomLogic` class (`packages/server/src/room.ts`) with unit tests; the Durable Object only adds storage and sockets.
 
 ## Rules engine and variants
