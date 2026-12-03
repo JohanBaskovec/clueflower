@@ -6,10 +6,11 @@ import {
   partnerFlowersAmong,
   type Problem,
 } from "@clueflower/shared";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import type { Messages, Name } from "../i18n/messages.js";
 import { useI18n } from "../i18n/I18nContext.js";
+import { CardPaper, paperLook } from "./CardPaper.js";
 
 const picture = (name: string) => `/cards/${name}.webp`;
 
@@ -218,6 +219,10 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, partn
     art?.kind === "weed" && (weedYou || weedThem) ? (weedYou && weedThem ? "both" : weedYou ? "left" : "right") : null;
   if (weedHalf) classes.push("weed-art");
   if (weedHalf === "both") classes.push("out-of-play");
+  // Each card is its own old piece of card paper (words are unique on a board).
+  const look = useMemo(() => paperLook(card.word), [card.word]);
+  const style = { "--tilt": `${look.tilt.toFixed(2)}deg` } as CSSProperties;
+  if (full) style.backgroundImage = `url(${full.src})`;
 
   const label = [
     card.word,
@@ -242,12 +247,13 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, partn
         onClick={onTap}
         aria-label={label}
         aria-pressed={clickable ? marked : undefined}
-        style={full ? { backgroundImage: `url(${full.src})` } : undefined}
+        style={style}
         title={(full && !full.showWord) || weedHalf === "both" ? card.word : undefined}
       >
         {weedHalf && art && (
           <span className={`weed-half ${weedHalf}`} style={{ backgroundImage: `url(${art.src})` }} aria-hidden="true" />
         )}
+        <CardPaper look={look} />
         <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
           {card.word}
         </span>
