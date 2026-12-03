@@ -266,6 +266,9 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 }
 .clue-form input { width: 14rem; max-width: 100%; }
 .clue-form .error { flex-basis: 100%; }
+.clue-confirm { flex-basis: 100%; margin: 0; }
+.clue-confirm p { margin: 0 0 8px; }
+.clue-confirm-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The clue word and its button side by side; on a phone the button goes below. */
 .clue-form .clue-row { flex-basis: 100%; display: flex; gap: 12px; align-items: flex-end; }
 .clue-form .clue-row label { flex: 0 1 14rem; min-width: 0; }

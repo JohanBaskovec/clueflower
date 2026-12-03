@@ -1,5 +1,5 @@
 import type { GameView, Problem } from "@clueflower/shared";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
 
@@ -22,12 +22,23 @@ export function ClueForm({ game, clue }: { game: GameView; clue: ClueDraft }) {
   const { t, describe } = useI18n();
   const [error, setError] = useState<Problem | null>(null);
   const [sending, setSending] = useState(false);
+  // A clue with no card selected asks "are you sure?" before it is sent.
+  const [confirming, setConfirming] = useState(false);
   const { word, targets, canSend } = clue;
 
-  async function submit(event: FormEvent) {
+  // Changing the word or the cards, or the turn moving on, cancels the question.
+  useEffect(() => setConfirming(false), [word, targets.length, canSend]);
+
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (!canSend) return;
+    if (!canSend || sending) return;
+    if (targets.length === 0 && !confirming) return setConfirming(true);
+    void send();
+  }
+
+  async function send() {
     // Players are trusted with their clue: it may even point to no card (its number is then 0).
+    setConfirming(false);
     setSending(true);
     const serverError = await connection.sendAction({ type: "giveClue", word: word.trim(), targets: [...targets] });
     setSending(false);
@@ -50,10 +61,23 @@ export function ClueForm({ game, clue }: { game: GameView; clue: ClueDraft }) {
             autoFocus={canSend}
           />
         </label>
-        <button type="submit" className="primary" disabled={!canSend || sending || !word.trim()}>
+        <button type="submit" className="primary" disabled={!canSend || sending || !word.trim() || confirming}>
           {t.clueForm.give(targets.length)}
         </button>
       </div>
+      {confirming && (
+        <div className="banner warning clue-confirm" role="alert">
+          <p>{t.clueForm.noCardsWarning}</p>
+          <div className="clue-confirm-buttons">
+            <button type="button" className="primary" onClick={() => void send()} autoFocus>
+              {t.clueForm.noCardsConfirm}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              {t.clueForm.noCardsCancel}
+            </button>
+          </div>
+        </div>
+      )}
       {error && <p className="error">{describe(error)}</p>}
     </form>
   );

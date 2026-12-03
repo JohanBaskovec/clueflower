@@ -87,6 +87,10 @@ export interface Messages {
     /** The button; `n` is the cards tapped for the clue (its number). */
     give: (n: number) => string;
     draft: string;
+    /** Asked before giving a clue that points to no card. */
+    noCardsWarning: string;
+    noCardsConfirm: string;
+    noCardsCancel: string;
   };
   turn: {
     won: (daysLeft: number) => string;
@@ -217,6 +221,9 @@ const en: Messages = {
     placeholder: "one word",
     give: (n) => `Give clue for ${n} card${n === 1 ? "" : "s"}`,
     draft: "Get your next clue ready: you can give it on your turn.",
+    noCardsWarning: "You have not selected any card for this clue, so your partner will see it with the number 0. Are you sure?",
+    noCardsConfirm: "Yes, give it",
+    noCardsCancel: "Go back",
   },
   turn: {
     won: (d) => `The garden is in full bloom! ${d} ${plural(d, "day", "days")} to spare.`,
@@ -344,6 +351,9 @@ const fr: Messages = {
     placeholder: "un mot",
     give: (n) => `Donner l'indice pour ${n} carte${n > 1 ? "s" : ""}`,
     draft: `Prépare ton prochain indice${nb}: tu pourras le donner à ton tour.`,
+    noCardsWarning: `Tu n'as sélectionné aucune carte pour cet indice : ton partenaire le verra avec le nombre 0. Es-tu sûr${nb}?`,
+    noCardsConfirm: "Oui, le donner",
+    noCardsCancel: "Revenir",
   },
   turn: {
     won: (d) => `Le jardin est en pleine floraison${nb}! ${d} ${plural(d, "jour", "jours")} d'avance.`,
