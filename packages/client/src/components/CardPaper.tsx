@@ -65,34 +65,34 @@ export function paperLook(key: string): PaperLook {
   const percent = (min: number, max: number) => `${between(min, max).toFixed(1)}%`;
   return {
     seed: Math.floor(random() * 10_000),
-    grain: between(0.1, 0.2),
-    grainFrequency: between(0.65, 1),
-    age: between(0.3, 0.65),
-    ageFrequency: between(0.006, 0.016),
-    dirt: between(0.06, 0.2),
-    wear: between(0.5, 0.95),
-    edge: between(2, 4.5),
-    fray: between(2.5, 4.5),
-    frameInset: between(4, 6.5),
-    frame: between(0.45, 0.9),
-    scuffs: CORNERS.filter(() => random() < 0.5).map(([cx, cy]) => ({ cx, cy, r: between(4, 13) })),
+    grain: between(0.04, 0.06),
+    grainFrequency: between(0.85, 0.95),
+    age: between(0.15, 0.22),
+    ageFrequency: between(0.008, 0.011),
+    dirt: between(0.04, 0.06),
+    wear: between(0.55, 0.7),
+    edge: between(2.5, 3.2),
+    fray: between(3, 3.8),
+    frameInset: between(5, 5.6),
+    frame: between(0.55, 0.65),
+    scuffs: CORNERS.filter(() => random() < 0.35).map(([cx, cy]) => ({ cx, cy, r: between(5, 8) })),
     stain:
-      random() < 0.22
+      random() < 0.1
         ? {
             cx: percent(15, 85),
             cy: percent(20, 80),
             rx: between(10, 22),
             ry: between(9, 20),
             width: between(1, 2.5),
-            opacity: between(0.08, 0.18),
+            opacity: between(0.06, 0.1),
           }
         : null,
-    tilt: between(-0.6, 0.6),
+    tilt: between(-0.3, 0.3),
     crease:
-      random() < 0.3
+      random() < 0.15
         ? random() < 0.5
-          ? { x1: percent(10, 90), y1: "0%", x2: percent(10, 90), y2: "100%", opacity: between(0.5, 0.9) }
-          : { x1: "0%", y1: percent(10, 90), x2: "100%", y2: percent(10, 90), opacity: between(0.5, 0.9) }
+          ? { x1: percent(10, 90), y1: "0%", x2: percent(10, 90), y2: "100%", opacity: between(0.35, 0.5) }
+          : { x1: "0%", y1: percent(10, 90), x2: "100%", y2: percent(10, 90), opacity: between(0.35, 0.5) }
         : null,
   };
 }
@@ -173,7 +173,7 @@ export const CardPaper = memo(function CardPaper({ look }: { look: PaperLook }) 
             ry={look.stain.ry}
             fill="none"
             strokeWidth={look.stain.width}
-            style={{ stroke: "var(--paper-dirt)" }}
+            style={{ stroke: "var(--paper-dirt)", rx: px(look.stain.rx), ry: px(look.stain.ry), strokeWidth: px(look.stain.width) }}
             opacity={look.stain.opacity}
             filter={ref("stain")}
           />
