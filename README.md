@@ -5,7 +5,7 @@ A cooperative word-association game for the browser. Two Gardeners trade one-wor
 - **Solo**: play with an AI Gardener (Claude) as your partner.
 - **Duo**: share a room link and play with a friend.
 
-Design doc (rules, architecture, roadmap): https://claude.ai/artifact/7Q2vwUfYA4GpSkXgKMP1g1
+Design doc (rules, architecture, roadmap): [docs/design.md](docs/design.md)
 
 It runs entirely on Cloudflare: one Worker serves the React app and the API, and each game room is a Durable Object holding both players' WebSockets.
 

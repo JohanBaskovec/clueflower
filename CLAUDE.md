@@ -1,6 +1,6 @@
 # Clueflower
 
-Cooperative clue-and-guess word game with a garden theme. pnpm monorepo, TypeScript everywhere. Design doc: https://claude.ai/artifact/7Q2vwUfYA4GpSkXgKMP1g1
+Cooperative clue-and-guess word game with a garden theme. pnpm monorepo, TypeScript everywhere. Design doc: `docs/design.md` (keep it in sync with changes to rules, architecture or limits).
 
 ## Commands
 
