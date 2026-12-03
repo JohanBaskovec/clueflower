@@ -97,16 +97,12 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .card.bloomed { background: var(--flower); border-color: var(--flower); color: white; }
 .card.poisoned { background: var(--amanita); border-color: var(--amanita-red); color: white; }
 
-/* Bloomed cards with a picture: the picture fills the card, the word sits on a strip. */
+/* Bloomed cards with a picture: the picture covers the whole card, word included. */
 .card.with-art {
   background-size: cover; background-position: center; background-repeat: no-repeat;
-  justify-content: flex-end; padding: 0; overflow: hidden;
+  padding: 0; overflow: hidden;
 }
-.card.with-art .card-icon { display: none; }
-.card.bloomed.with-art .card-word {
-  width: 100%; padding: 3px 4px; font-size: 0.75em;
-  background: rgba(47, 92, 38, 0.85); color: white;
-}
+.card.with-art .card-icon, .card.with-art .card-word { display: none; }
 
 /* Weeds already picked: bottom left for your side, bottom right for your partner's. */
 .badge {

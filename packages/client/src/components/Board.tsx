@@ -97,6 +97,7 @@ function CardTile({ card, partner, art, clickable, onPick }: CardTileProps) {
       onClick={onPick}
       aria-label={label}
       style={art ? { backgroundImage: `url(${art})` } : undefined}
+      title={art ? card.word : undefined}
     >
       <span className="card-icon" aria-hidden="true">{icon}</span>
       <span className="card-word">{card.word}</span>
