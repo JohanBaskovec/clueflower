@@ -19,10 +19,16 @@ function describe(event: GameEvent, room: RoomView): string {
       return `${who(room, event.by).Name} stopped for the day`;
     case "pass":
       return `${who(room, event.by).Name} let ${who(room, partnerOf(event.by)).name} give the first clue`;
+    case "suddenDeath":
+      return "🌙 Sudden death: no more clues, any miss loses";
     case "won":
       return "🌼 Every flower bloomed";
     case "lost":
-      return event.reason === "amanita" ? "The garden was poisoned" : "The season ended";
+      return event.reason === "amanita"
+        ? "The garden was poisoned"
+        : event.reason === "suddenDeath"
+          ? "A weed in sudden death"
+          : "The season ended";
   }
 }
 

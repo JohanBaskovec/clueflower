@@ -31,9 +31,13 @@ export interface Clue {
   count: number;
 }
 
-export type Phase = "clue" | "guess" | "won" | "lost";
+/**
+ * "suddenDeath" follows the last day when flowers are left: no more clues,
+ * either Gardener may pick for their partner, and any miss loses.
+ */
+export type Phase = "clue" | "guess" | "suddenDeath" | "won" | "lost";
 
-export type LossReason = "amanita" | "outOfDays";
+export type LossReason = "amanita" | "outOfDays" | "suddenDeath";
 
 export type GameEvent =
   | { type: "clue"; day: number; by: Seat; clue: Clue }
@@ -41,6 +45,7 @@ export type GameEvent =
   | { type: "reveal"; day: number; index: number; word: string; side: Seat; kind: CardKind }
   | { type: "endGuessing"; day: number; by: Seat }
   | { type: "pass"; day: number; by: Seat }
+  | { type: "suddenDeath"; day: number }
   | { type: "won"; day: number; daysLeft: number }
   | { type: "lost"; day: number; reason: LossReason };
 
@@ -54,6 +59,7 @@ export interface GameState {
   /**
    * In the "clue" phase, who gives the next clue (null on day 1: whoever has
    * a good clue first). In the "guess" phase, who gave the current clue.
+   * Null in sudden death.
    */
   clueGiver: Seat | null;
   clue: Clue | null;

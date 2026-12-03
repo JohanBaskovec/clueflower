@@ -1,11 +1,11 @@
 import {
   type Action,
   applyAction,
+  canPick,
   createGame,
   type CreateRoomRequest,
   type GameMode,
   type GameState,
-  guesserOf,
   isGameOver,
   type Result,
   type Rng,
@@ -159,20 +159,23 @@ export class RoomLogic {
   /**
    * Plays the AI's move if it is the AI's turn. Safe to call at any time.
    * On day 1 nobody is chosen to give the first clue: the AI waits for the
-   * human to give one or to hand it over.
+   * human to give one or to hand it over. In sudden death the AI picks its
+   * cards by itself while the human picks theirs.
    */
   async runAiTurn(): Promise<void> {
     const seat = SEATS.find((s) => this.state.seats[s].isAi);
     const game = this.state.game;
     if (!seat || !game || this.aiThinking) return;
     const givesClue = game.phase === "clue" && game.clueGiver === seat;
-    const picks = guesserOf(game) === seat;
-    if (!givesClue && !picks) return;
+    if (!givesClue && !canPick(game, seat)) return;
 
     const gameNumber = this.state.gameNumber;
-    const day = game.day;
+    const { day, phase } = game;
+    const eventsBefore = game.log.length;
     const stillCurrent = () =>
-      this.state.gameNumber === gameNumber && this.state.game?.day === day && !isGameOver(this.state.game);
+      this.state.gameNumber === gameNumber &&
+      this.state.game?.day === day &&
+      this.state.game.phase === (givesClue ? "clue" : phase);
 
     this.aiThinking = true;
     this.state.aiError = null;
@@ -186,12 +189,11 @@ export class RoomLogic {
       } else {
         const chosen = await this.withFallback((ai) => ai.chooseGuesses(view));
         for (const index of chosen) {
-          if (!stillCurrent() || this.state.game?.phase !== "guess") break;
           await sleep(this.deps.aiPickDelayMs ?? 900);
-          if (!stillCurrent()) break;
+          if (!stillCurrent() || !canPick(this.state.game as GameState, seat)) break;
           this.apply(seat, { type: "guess", index });
         }
-        if (stillCurrent() && this.state.game?.phase === "guess") this.apply(seat, { type: "endGuessing" });
+        if (stillCurrent() && phase === "guess") this.apply(seat, { type: "endGuessing" });
       }
       played = true;
     } catch (error) {
@@ -201,8 +203,9 @@ export class RoomLogic {
       this.aiThinking = false;
       this.deps.onChange();
     }
-    // After picking, the AI often gives the next clue too.
-    if (played) await this.runAiTurn();
+    // After picking, the AI often gives the next clue too (or, in sudden
+    // death, keeps picking). Only go again if the game moved on.
+    if (played && (this.state.game?.log.length ?? 0) > eventsBefore) await this.runAiTurn();
   }
 
   private async withFallback<T>(move: (ai: AiGardener) => Promise<T>): Promise<T> {

@@ -8,6 +8,9 @@ export interface AiGardener {
   readonly kind: "claude" | "practice";
   /** Called when the AI gives today's clue. */
   giveClue(view: GameView): Promise<Clue>;
-  /** Called when the AI picks cards for its partner's clue. Returns card indexes, best first. */
+  /**
+   * Called when the AI picks cards: for its partner's clue, or in sudden
+   * death (no clue) for its partner's remaining flowers. Returns card indexes, best first.
+   */
   chooseGuesses(view: GameView): Promise<number[]>;
 }

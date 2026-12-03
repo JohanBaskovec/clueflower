@@ -226,15 +226,64 @@ describe("end of game", () => {
     expect(state.log.at(-1)).toEqual({ type: "won", day: 2, daysLeft: 7 });
   });
 
-  it("loses when the 9th day ends with flowers left", () => {
-    let state = newGame();
-    for (let day = 1; day <= 9; day++) {
-      const giver: Seat = day % 2 ? "a" : "b";
-      const guesser: Seat = giver === "a" ? "b" : "a";
-      const weed = state.cards.findIndex((c) => !c.revealed[giver] && c.key[giver] === "weed");
-      state = play(state, [giver, clue()], [guesser, pick(weed)]);
-    }
+  it("loses when the 9th day ends with flowers left and sudden death is off", () => {
+    const state = weedEveryDay(newGame({ ...DEFAULT_RULES, suddenDeath: false }));
     expect(state).toMatchObject({ phase: "lost", lossReason: "outOfDays" });
+  });
+});
+
+/** Plays every day of the season with a weed pick, so no flower blooms. */
+function weedEveryDay(start: GameState): GameState {
+  let state = start;
+  for (let day = 1; day <= state.rules.days; day++) {
+    const giver: Seat = day % 2 ? "a" : "b";
+    const guesser: Seat = giver === "a" ? "b" : "a";
+    const weed = state.cards.findIndex((c) => !c.revealed[giver] && c.key[giver] === "weed");
+    state = play(state, [giver, clue()], [guesser, pick(weed)]);
+  }
+  return state;
+}
+
+describe("sudden death", () => {
+  it("starts when the 9th day ends with flowers left", () => {
+    const state = weedEveryDay(newGame());
+    expect(state).toMatchObject({ phase: "suddenDeath", day: 9, clueGiver: null });
+    expect(state.log.at(-1)).toEqual({ type: "suddenDeath", day: 9 });
+  });
+
+  it("allows no more clues", () => {
+    const state = weedEveryDay(newGame());
+    expect(applyAction(state, "a", clue()).ok).toBe(false);
+    expect(applyAction(state, "a", { type: "endGuessing" }).ok).toBe(false);
+  });
+
+  it("lets either Gardener pick, judged by their partner's side", () => {
+    let state = weedEveryDay(newGame());
+    state = play(state, ["a", pick(find(state, "b", "*", "flower")[0])]);
+    state = play(state, ["b", pick(find(state, "a", "flower", "*")[0])]);
+    expect(state.phase).toBe("suddenDeath");
+    expect(totalFlowersLeft(state)).toBeLessThan(15);
+  });
+
+  it("loses on a weed", () => {
+    let state = weedEveryDay(newGame());
+    state = play(state, ["a", pick(find(state, "b", "flower", "weed")[0])]);
+    expect(state).toMatchObject({ phase: "lost", lossReason: "suddenDeath" });
+  });
+
+  it("loses on an Amanita even with hit points to spare", () => {
+    let state = weedEveryDay(newGame({ ...DEFAULT_RULES, hitPoints: 3 }));
+    state = play(state, ["b", pick(find(state, "a", "amanita", "*")[0])]);
+    expect(state).toMatchObject({ phase: "lost", lossReason: "amanita" });
+  });
+
+  it("wins when the last flower blooms", () => {
+    let state = weedEveryDay(newGame());
+    for (const index of find(state, "a", "flower", "*")) state = play(state, ["b", pick(index)]);
+    expect(applyAction(state, "b", pick(find(state, "b", "*", "flower")[0])).ok).toBe(false);
+    for (const index of find(state, "b", "*", "flower")) state = play(state, ["a", pick(index)]);
+    expect(state.phase).toBe("won");
+    expect(state.log.at(-1)).toEqual({ type: "won", day: 9, daysLeft: 0 });
   });
 });
 

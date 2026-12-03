@@ -46,6 +46,7 @@ export function Home({ onEnterRoom }: Props) {
           <li>Whoever has a good clue first starts. A clue is one word and a number, like <em>petal 3</em>, pointing to flowers on your side.</li>
           <li>Your partner picks cards one at a time, judged by your side. A flower lets them keep going, a weed ends the day, an Amanita loses the game.</li>
           <li>Then it's their turn to give a clue. Find all 15 flowers before the 9 days are over.</li>
+          <li>🌙 Flowers left after day 9? Sudden death: no more clues, each of you picks the other's last flowers, and any miss loses.</li>
         </ul>
       </details>
     </section>

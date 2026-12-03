@@ -118,6 +118,8 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 /* Turn panel */
 .turn.won { border-color: var(--flower); background: var(--flower-tint); }
 .turn.lost { border-color: var(--weed); background: var(--weed-tint); }
+.turn.sudden-death { border-color: #4b3f72; background: #efecf7; }
+.sudden-death-tag { color: #4b3f72; }
 .clue { display: flex; align-items: baseline; gap: 12px; }
 .clue-word { font-size: 1.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .clue-count {

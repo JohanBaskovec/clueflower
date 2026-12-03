@@ -51,7 +51,9 @@ A turn (one "day"):
 4. A weed ends the turn. The card stays in play for the other direction (it may be a flower on the other side), but cannot be picked again for the same Clue Giver. An Amanita ends the game.
 5. The day ends and the other Gardener gives the next clue. Once all of one Gardener's flowers have bloomed, they have nothing left to clue, so their partner gives every remaining clue.
 
-The Gardeners win when all 15 flowers have bloomed, and lose on an Amanita or when the 9th day ends with flowers left. The score is the number of days left over. There is no "sudden death" round after the last day (yet).
+The Gardeners win when all 15 flowers have bloomed, and lose on an Amanita. The score is the number of days left over.
+
+**Sudden death.** If the 9th day ends with flowers left, no more clues can be given. Either Gardener may pick, in any order, the cards they believe are flowers on their partner's side. Each pick is judged by the partner's side: a flower blooms, and any weed or Amanita loses the game at once (hit points do not help). Finding the last flower wins with 0 days to spare. A Gardener who has found all of their partner's flowers has nothing left to pick. In Solo, Claude picks its cards by itself while the human picks theirs; the order does not change who must find which flowers.
 
 Every number above lives in the rules config (see [Rules engine and variants](#rules-engine-and-variants)), so playtesting can tune it without code changes.
 
@@ -136,6 +138,7 @@ Every tunable number lives in one `RulesConfig` object:
 | `sharedAmanitas` | 1 | Cards that are Amanitas on both sides |
 | `flowerAmanitas` | 1 | Per side: flowers that are an Amanita on the other side |
 | `days` | 9 | Turns in a season |
+| `suddenDeath` | `true` | After the last day: sudden death (`true`) or an immediate loss (`false`) |
 | `extraGuesses` | `null` | Picks allowed beyond the clue's number; `null` means no limit |
 | `hitPoints` | 1 | Gardener health at the start |
 | `amanitaDamage` | 1 | Health lost per Amanita |
@@ -149,6 +152,7 @@ In Solo mode Claude is the other Gardener (seat `b`), called from the room's Dur
 - **On day 1** it waits: the human gives the first clue or hands it over.
 - **Giving a clue**, it receives its side of the key (flowers, weeds and Amanitas still in play) and returns `{ clue, count, targets }`.
 - **Picking**, it receives the clue, its own side of the key and the overlap table, since a card's kind on its side hints at the human's (an Amanita on its side is the riskiest pick). It returns an ordered list of picks; the room plays them one at a time and stops when the turn ends. If the day then passes to the AI, it gives the next clue straight away.
+- **In sudden death**, it receives every clue of the game and the number of the human's flowers left, and returns exactly that many picks, most confident first. It asks again if picks are still needed.
 - Answers come back as JSON matching a schema (structured outputs), checked again by the rules engine. An illegal clue, such as a word on the board, triggers one retry, then the practice bot.
 - Models: Claude Sonnet 5.5 gives clues (the hard job: one word that links several flowers and stays clear of the Amanita), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
 - Server-side refusal fallbacks are on for models that support them (Sonnet, Opus), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
@@ -192,7 +196,6 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 ## Open questions
 
 - [ ] Is 9 days right for 15 flowers? Tune after the first playtests.
-- [ ] Add a "sudden death" round when the days run out (pick without clues; any weed loses)?
 - [ ] Word list: English only at first, or French too?
 - [ ] Accounts and saved stats, or anonymous rooms only?
 - [ ] Are Sonnet (clues) and Haiku (guesses) good enough, and which effort levels feel best?

@@ -98,6 +98,24 @@ describe("RoomLogic", () => {
     expect(giveClue).toHaveBeenCalledOnce();
   });
 
+  it("lets the AI pick its partner's flowers by itself in sudden death", async () => {
+    let flowersForA: number[] = [];
+    const chooseGuesses = vi.fn(async () => flowersForA);
+    const { logic, state } = room("solo", { chooseGuesses });
+    logic.join("alice-123");
+    Object.assign(state.game!, { phase: "suddenDeath", day: 9, clueGiver: null });
+    flowersForA = state.game!.cards.flatMap((c, i) => (c.key.a === "flower" ? [i] : []));
+    await logic.runAiTurn();
+    expect(state.game!.cards.filter((c) => c.key.a === "flower").every((c) => c.bloomed)).toBe(true);
+    expect(state.game!.phase).toBe("suddenDeath");
+    expect(chooseGuesses).toHaveBeenCalledOnce();
+    // The human finds the AI's last flowers and the garden is won.
+    for (const [i, c] of state.game!.cards.entries()) {
+      if (c.key.b === "flower" && !c.bloomed) logic.act("alice-123", { type: "guess", index: i });
+    }
+    expect(state.game!.phase).toBe("won");
+  });
+
   it("falls back to the practice bot and tells the players why", async () => {
     const giveClue = vi.fn(async (): Promise<Clue> => {
       throw new AiLimitError("Claude has helped as many gardens as it can today.");

@@ -20,6 +20,8 @@ export interface GameView extends Omit<GameState, "cards"> {
   cards: CardView[];
   /** Your own flowers still to find (the most your clue's number can be). */
   yourFlowersLeft: number;
+  /** Your partner's flowers still to find (players may tell each other this). */
+  partnerFlowersLeft: number;
   /** All of your partner's flowers have bloomed, so you give every clue. */
   partnerDone: boolean;
 }
@@ -49,8 +51,16 @@ export function viewFor(state: GameState, seat: Seat): GameView {
       bloomed: card.bloomed,
     })),
     yourFlowersLeft: flowersLeftFor(state, seat),
+    partnerFlowersLeft: flowersLeftFor(state, partner),
     partnerDone: flowersLeftFor(state, partner) === 0,
   };
+}
+
+/** Whether this Gardener may pick a card now (a view-side `canPick`). */
+export function canPickNow(view: GameView): boolean {
+  if (view.phase === "guess") return view.clueGiver !== null && view.clueGiver !== view.you;
+  if (view.phase === "suddenDeath") return view.partnerFlowersLeft > 0;
+  return false;
 }
 
 /** Cards the guesser may still pick for the given clue giver. */

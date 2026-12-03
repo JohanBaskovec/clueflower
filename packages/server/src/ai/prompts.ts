@@ -10,7 +10,7 @@ Each day one Gardener gives a one-word clue and a number: how many of the flower
 - a weed ends the day (that card stays in play for the other direction, since it may be a flower on the other side);
 - an Amanita loses the game.
 
-The Gardeners take turns giving clues. When all of one Gardener's flowers have bloomed, the other gives every remaining clue. The team wins when every flower on both sides has bloomed before the season's last day ends.
+The Gardeners take turns giving clues. When all of one Gardener's flowers have bloomed, the other gives every remaining clue. The team wins when every flower on both sides has bloomed. If the season's last day ends with flowers left, sudden death begins: no more clues, each Gardener picks the cards they believe are flowers on their partner's side, and any weed or Amanita loses at once.
 
 A clue is a single word. It may not be a word on the board, and may not contain or be contained in a board word that has not bloomed. Clues are about meaning: no spelling tricks, letter counts or positions on the grid.
 
@@ -92,6 +92,7 @@ function describeForSeeker(card: CardView): string {
 }
 
 export function seekerPrompt(view: GameView): string {
+  if (view.phase === "suddenDeath") return suddenDeathPrompt(view);
   const candidates = view.cards.filter((c) => !c.bloomed && !c.pickedForThem).map(describeForSeeker);
   const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
   const lastClue = view.log.findLastIndex((e) => e.type === "clue");
@@ -114,4 +115,26 @@ ${history(view.log.slice(0, Math.max(0, lastClue)), view.you)}
 Current clue from your partner: "${clue?.word}" ${clue?.count}. ${limit}
 
 List the words to pick, most confident first. End the list where the risk of a weed or an Amanita outweighs the gain: usually at the clue's number, unless an earlier clue still has an unfound flower you are confident about. List at least one word, copied exactly from the cards you may pick.`;
+}
+
+function suddenDeathPrompt(view: GameView): string {
+  const candidates = view.cards.filter((c) => !c.bloomed && !c.pickedForThem).map(describeForSeeker);
+  const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
+  const n = view.partnerFlowersLeft;
+  return `Sudden death. The days are over: no more clues. Your partner still has ${n} flower${n === 1 ? "" : "s"} on their side that you must find, and they are picking yours at the same time. Any weed or Amanita you pick loses the game at once.
+
+${status(view)}
+
+${overlap(view.rules)}
+Use this: a card that is an Amanita on your side is the riskiest pick, and one that is a flower on your side is a bit safer than average.
+
+Cards you may pick (with what each is on YOUR side): ${list(candidates)}
+Already shown as weeds on your partner's side: ${list(ruledOut)}
+
+Every clue of the game and what was picked:
+${history(view.log, view.you)}
+
+Your partner's clues point to their flowers. Think about which of their clues still have flowers nobody found, and which cards fit them.
+
+List exactly ${n} word${n === 1 ? "" : "s"} to pick, most confident first, copied exactly from the cards you may pick.`;
 }

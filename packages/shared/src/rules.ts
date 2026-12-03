@@ -20,6 +20,11 @@ export interface RulesConfig {
   flowerAmanitas: number;
   /** Turns ("days") in a season. */
   days: number;
+  /**
+   * When the last day ends with flowers left: true starts sudden death (no
+   * clues, either Gardener picks, any miss loses); false loses at once.
+   */
+  suddenDeath: boolean;
   /** Picks allowed beyond the clue's number, or null for no limit. */
   extraGuesses: number | null;
   /** Gardener health at the start of a game. */
@@ -36,6 +41,7 @@ export const DEFAULT_RULES: RulesConfig = {
   sharedAmanitas: 1,
   flowerAmanitas: 1,
   days: 9,
+  suddenDeath: true,
   extraGuesses: null,
   hitPoints: 1,
   amanitaDamage: 1,
@@ -76,7 +82,7 @@ export function totalFlowers(rules: RulesConfig): number {
 /** Returns an error message, or null when the config is playable. */
 export function validateRules(rules: RulesConfig): string | null {
   for (const [key, value] of Object.entries(rules)) {
-    if (key === "extraGuesses" && value === null) continue;
+    if ((key === "extraGuesses" && value === null) || typeof value === "boolean") continue;
     if (!Number.isInteger(value) || value < 0) {
       return `${key} must be a non-negative integer`;
     }

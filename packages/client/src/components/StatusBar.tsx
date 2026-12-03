@@ -8,9 +8,13 @@ export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
 
   return (
     <div className="status-bar">
-      <span>
-        Day <strong>{Math.min(game.day, game.rules.days)}</strong> of {game.rules.days}
-      </span>
+      {game.phase === "suddenDeath" ? (
+        <strong className="sudden-death-tag">🌙 Sudden death</strong>
+      ) : (
+        <span>
+          Day <strong>{Math.min(game.day, game.rules.days)}</strong> of {game.rules.days}
+        </span>
+      )}
       <span>
         🌸 <strong>{found}</strong> / {total} bloomed
       </span>

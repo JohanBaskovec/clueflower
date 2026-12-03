@@ -110,6 +110,7 @@ export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener
         if (index >= 0 && !indexes.includes(index)) indexes.push(index);
       }
       if (indexes.length === 0) throw new Error("Claude picked no card on the board.");
+      if (view.phase === "suddenDeath") return indexes.slice(0, view.partnerFlowersLeft);
       return view.guessesLeft === null ? indexes : indexes.slice(0, view.guessesLeft);
     },
   };

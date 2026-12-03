@@ -18,7 +18,9 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
         ? `The garden is in full bloom! ${last?.type === "won" ? `${last.daysLeft} day${last.daysLeft === 1 ? "" : "s"} to spare.` : ""}`
         : game.lossReason === "amanita"
           ? "An Amanita poisoned the garden. 🍄"
-          : "The season ended before every flower bloomed.";
+          : game.lossReason === "suddenDeath"
+            ? "A weed choked the garden in sudden death. 🌿"
+            : "The season ended before every flower bloomed.";
     return (
       <div className={`panel turn ${game.phase}`}>
         <h2>{message}</h2>
@@ -33,6 +35,34 @@ export function TurnPanel({ room, game }: { room: RoomView; game: GameView }) {
 
   const aiNote = room.ai?.error && <p className="banner warning">{room.ai.error}</p>;
   const errorNote = error && <p className="error">{error}</p>;
+
+  if (game.phase === "suddenDeath") {
+    const thinking = room.ai?.thinking;
+    return (
+      <div className="panel turn sudden-death">
+        {aiNote}
+        <h2>🌙 Sudden death</h2>
+        <p>
+          The days are over and no more clues can be given. Each of you picks the flowers you think are on the
+          other's side. <strong>Any weed or Amanita loses the game.</strong>
+        </p>
+        <p>
+          {game.partnerFlowersLeft > 0
+            ? `Find ${partner.name}'s last ${game.partnerFlowersLeft} flower${game.partnerFlowersLeft === 1 ? "" : "s"}. `
+            : `You've found all of ${partner.name}'s flowers. `}
+          {game.yourFlowersLeft > 0
+            ? `${partner.Name} must find your last ${game.yourFlowersLeft}.`
+            : `All of your flowers have bloomed.`}
+        </p>
+        {thinking && (
+          <p className="muted">
+            <span className="pulse" aria-hidden="true">🌱</span> {partner.Name} is choosing…
+          </p>
+        )}
+        {errorNote}
+      </div>
+    );
+  }
 
   if (game.phase === "clue" && game.clueGiver === null) {
     return (

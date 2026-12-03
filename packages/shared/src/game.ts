@@ -6,6 +6,7 @@ import {
   type CardKind,
   type Clue,
   type GameState,
+  type LossReason,
   partnerOf,
   type Result,
   type Seat,
@@ -81,9 +82,23 @@ export function totalFlowersLeft(game: {
   return totalFlowers(game.rules) - game.cards.filter((c) => c.bloomed).length;
 }
 
-/** Who picks cards for the current clue, if anyone. */
+/**
+ * Who picks cards for the current clue, if anyone. In sudden death either
+ * Gardener may pick; see `canPick`.
+ */
 export function guesserOf(game: { phase: GameState["phase"]; clueGiver: Seat | null }): Seat | null {
   return game.phase === "guess" && game.clueGiver ? partnerOf(game.clueGiver) : null;
+}
+
+/**
+ * Whether a Gardener may pick a card now. Every pick looks for the partner's
+ * flowers, so in sudden death a Gardener whose partner's flowers have all
+ * bloomed has nothing left to pick.
+ */
+export function canPick(state: GameState, seat: Seat): boolean {
+  if (state.phase === "guess") return state.clueGiver === partnerOf(seat);
+  if (state.phase === "suddenDeath") return flowersLeftFor(state, partnerOf(seat)) > 0;
+  return false;
 }
 
 /** Lowercase, accents removed: "Pétale" and "petale" compare equal. */
@@ -169,6 +184,7 @@ function pass(state: GameState, seat: Seat): Result<GameState> {
 }
 
 function guess(state: GameState, seat: Seat, index: number): Result<GameState> {
+  if (state.phase === "suddenDeath") return suddenDeathPick(state, seat, index);
   const giver = state.clueGiver;
   if (state.phase !== "guess" || giver === null) return { ok: false, error: "It is not time to pick." };
   if (seat === giver) return { ok: false, error: "You gave this clue; your partner picks." };
@@ -204,6 +220,29 @@ function guess(state: GameState, seat: Seat, index: number): Result<GameState> {
   return { ok: true, value: state };
 }
 
+/** In sudden death a pick looks for the partner's flowers; any miss loses. */
+function suddenDeathPick(state: GameState, seat: Seat, index: number): Result<GameState> {
+  const side = partnerOf(seat);
+  if (flowersLeftFor(state, side) === 0) {
+    return { ok: false, error: "All of your partner's flowers have bloomed; they pick the rest." };
+  }
+  const card = state.cards[index];
+  if (!card) return { ok: false, error: "There is no such card." };
+  if (card.bloomed) return { ok: false, error: "That flower has already bloomed." };
+  if (card.revealed[side]) return { ok: false, error: "That card was already picked for your partner." };
+
+  card.revealed[side] = true;
+  const kind = card.key[side];
+  state.log.push({ type: "reveal", day: state.day, index, word: card.word, side, kind });
+  if (kind === "flower") {
+    card.bloomed = true;
+    if (totalFlowersLeft(state) === 0) win(state);
+  } else {
+    lose(state, kind === "amanita" ? "amanita" : "suddenDeath");
+  }
+  return { ok: true, value: state };
+}
+
 function endGuessing(state: GameState, seat: Seat): Result<GameState> {
   if (state.phase !== "guess" || state.clueGiver === null) {
     return { ok: false, error: "It is not time to pick." };
@@ -224,7 +263,8 @@ function endGuessing(state: GameState, seat: Seat): Result<GameState> {
  */
 function endDay(state: GameState): void {
   if (state.day >= state.rules.days) {
-    lose(state, "outOfDays");
+    if (state.rules.suddenDeath) startSuddenDeath(state);
+    else lose(state, "outOfDays");
     return;
   }
   const giver = state.clueGiver as Seat;
@@ -237,6 +277,15 @@ function endDay(state: GameState): void {
   state.guessesMade = 0;
 }
 
+function startSuddenDeath(state: GameState): void {
+  state.phase = "suddenDeath";
+  state.clueGiver = null;
+  state.clue = null;
+  state.guessesLeft = 0;
+  state.guessesMade = 0;
+  state.log.push({ type: "suddenDeath", day: state.day });
+}
+
 function win(state: GameState): void {
   state.phase = "won";
   state.clue = null;
@@ -244,7 +293,7 @@ function win(state: GameState): void {
   state.log.push({ type: "won", day: state.day, daysLeft: state.rules.days - state.day });
 }
 
-function lose(state: GameState, reason: "amanita" | "outOfDays"): void {
+function lose(state: GameState, reason: LossReason): void {
   state.phase = "lost";
   state.lossReason = reason;
   state.clue = null;

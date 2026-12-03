@@ -1,4 +1,4 @@
-import { type CardKind, type CardView, canPickFor, type GameView, guesserOf } from "@clueflower/shared";
+import { type CardKind, type CardView, canPickFor, canPickNow, type GameView } from "@clueflower/shared";
 import { useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 
@@ -14,7 +14,7 @@ export function Board({ game, partner }: Props) {
   const connection = useConnection();
   const [error, setError] = useState<string | null>(null);
   const columns = Math.ceil(Math.sqrt(game.cards.length));
-  const picking = guesserOf(game) === game.you;
+  const picking = canPickNow(game);
 
   async function pick(index: number) {
     setError(await connection.sendAction({ type: "guess", index }));
