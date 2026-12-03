@@ -1,9 +1,20 @@
 import { type CardKind, type CardView, canPickFor, canPickNow, type GameView } from "@clueflower/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 
 export const KIND_ICON: Record<CardKind, string> = { flower: "🌸", weed: "🌿", amanita: "🍄" };
 const KIND_NAME: Record<CardKind, string> = { flower: "flower", weed: "weed", amanita: "Amanita" };
+
+/** Pictures for bloomed cards, given to the first cards to bloom in this order. */
+const CARD_ART = ["beets", "butternut", "cucumbers", "cabbage", "tomatoes", "carrots"].map(
+  (name) => `/cards/${name}.webp`,
+);
+
+/** Card index → picture, following the order in which cards bloomed. */
+function artByCard(game: GameView): Map<number, string> {
+  const bloomed = game.log.flatMap((e) => (e.type === "reveal" && e.kind === "flower" ? [e.index] : []));
+  return new Map(bloomed.slice(0, CARD_ART.length).map((index, i) => [index, CARD_ART[i] as string]));
+}
 
 interface Props {
   game: GameView;
@@ -15,6 +26,12 @@ export function Board({ game, partner }: Props) {
   const [error, setError] = useState<string | null>(null);
   const columns = Math.ceil(Math.sqrt(game.cards.length));
   const picking = canPickNow(game);
+  const art = artByCard(game);
+
+  // Load the pictures early, so a card shows its picture as soon as it blooms.
+  useEffect(() => {
+    for (const src of CARD_ART) new Image().src = src;
+  }, []);
 
   async function pick(index: number) {
     setError(await connection.sendAction({ type: "guess", index }));
@@ -28,6 +45,7 @@ export function Board({ game, partner }: Props) {
             key={`${card.word}-${index}`}
             card={card}
             partner={partner}
+            art={card.bloomed ? art.get(index) : undefined}
             clickable={picking && canPickFor(card, true)}
             onPick={() => pick(index)}
           />
@@ -42,14 +60,23 @@ export function Board({ game, partner }: Props) {
   );
 }
 
-function CardTile(props: { card: CardView; partner: string; clickable: boolean; onPick: () => void }) {
-  const { card, partner, clickable, onPick } = props;
+interface CardTileProps {
+  card: CardView;
+  partner: string;
+  /** Picture for a bloomed card, if it has one. */
+  art: string | undefined;
+  clickable: boolean;
+  onPick: () => void;
+}
+
+function CardTile({ card, partner, art, clickable, onPick }: CardTileProps) {
   const poisoned =
     (card.pickedForYou && card.yours === "amanita") || (card.pickedForThem && card.theirs === "amanita");
   const classes = ["card", `mine-${card.yours}`];
   if (card.bloomed) classes.push("bloomed");
   else if (poisoned) classes.push("poisoned");
   if (clickable) classes.push("clickable");
+  if (art) classes.push("with-art");
 
   const label = [
     card.word,
@@ -63,7 +90,14 @@ function CardTile(props: { card: CardView; partner: string; clickable: boolean; 
 
   const icon = card.bloomed ? KIND_ICON.flower : poisoned ? KIND_ICON.amanita : KIND_ICON[card.yours];
   return (
-    <button type="button" className={classes.join(" ")} disabled={!clickable} onClick={onPick} aria-label={label}>
+    <button
+      type="button"
+      className={classes.join(" ")}
+      disabled={!clickable}
+      onClick={onPick}
+      aria-label={label}
+      style={art ? { backgroundImage: `url(${art})` } : undefined}
+    >
       <span className="card-icon" aria-hidden="true">{icon}</span>
       <span className="card-word">{card.word}</span>
       {!card.bloomed && card.pickedForYou && card.yours === "weed" && (
