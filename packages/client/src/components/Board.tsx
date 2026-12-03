@@ -1,4 +1,11 @@
-import { type CardView, canPickCard, type GameView, isRuledOut, type Problem } from "@clueflower/shared";
+import {
+  type CardView,
+  canPickCard,
+  type GameView,
+  isRuledOut,
+  partnerFlowersAmong,
+  type Problem,
+} from "@clueflower/shared";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import type { Messages, Name } from "../i18n/messages.js";
@@ -86,6 +93,17 @@ export function canTap(game: GameView, index: number, mode: BoardMode): boolean 
   return false;
 }
 
+/** While you pick: why a card cannot be picked, or null. Bloomed cards need no telling. */
+function whyNotPickable(game: GameView, index: number, t: Messages, partner: Name): string | null {
+  const card = game.cards[index];
+  if (!card || card.bloomed) return null;
+  if (card.pickedForThem && card.theirs) return t.board.whyPicked(t.kinds[card.theirs], partner);
+  if (!isRuledOut(game, index)) return null;
+  return card.yours === "weed"
+    ? t.board.whyWeeds(partnerFlowersAmong(game.rules, "weed") ?? 0, partner)
+    : t.board.whyAmanitas(partner);
+}
+
 /** Card index → your clues meant for it (the view only has your own targets during a game). */
 function yourCluesByCard(game: GameView): Map<number, string[]> {
   const clues = new Map<number, string[]>();
@@ -147,6 +165,7 @@ export function Board({ game, partner, mode, marked, partnerMarks, onToggle }: P
               marked={tappable && marked.includes(index)}
               partnerMarked={!card.bloomed && partnerMarks.includes(index)}
               ruledOut={mode === "pick" && !card.pickedForThem && isRuledOut(game, index)}
+              why={mode === "pick" ? whyNotPickable(game, index, t, partner) : null}
               onTap={() => onToggle(index)}
               onPick={() => pick(index)}
             />
@@ -171,13 +190,15 @@ interface CardTileProps {
   marked: boolean;
   /** Your partner marked it as a maybe (shown live while they pick). */
   partnerMarked: boolean;
-  /** One of your Amanitas that cannot be your partner's flower any more. */
+  /** One of your Amanitas or weeds that cannot be your partner's flower any more. */
   ruledOut: boolean;
+  /** While you pick: why this card cannot be picked (shown on hover). */
+  why: string | null;
   onTap: () => void;
   onPick: () => void;
 }
 
-function CardTile({ card, partner, t, art, clues, mode, clickable, marked, partnerMarked, ruledOut, onTap, onPick }: CardTileProps) {
+function CardTile({ card, partner, t, art, clues, mode, clickable, marked, partnerMarked, ruledOut, why, onTap, onPick }: CardTileProps) {
   const poisoned =
     (card.pickedForYou && card.yours === "amanita") || (card.pickedForThem && card.theirs === "amanita");
   const classes = ["card", `mine-${card.yours}`];
@@ -202,18 +223,18 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, partn
     card.word,
     card.bloomed ? t.board.bloomed : t.board.onYourSide(t.kinds[card.yours]),
     card.pickedForYou && !card.bloomed ? t.board.weedOnYourSide : null,
-    card.pickedForThem && !card.bloomed ? t.board.weedOnTheirSide(partner) : null,
+    card.pickedForThem && !card.bloomed && !why ? t.board.weedOnTheirSide(partner) : null,
     card.theirs && !card.pickedForThem ? t.board.onTheirSide(t.kinds[card.theirs], partner) : null,
     clues.length ? t.board.linked(clues.join(", ")) : null,
     marked ? (mode === "target" ? t.board.target : t.board.maybe) : null,
     partnerMarked ? t.board.partnerMaybe(partner) : null,
-    ruledOut ? t.board.ruledOut(partner) : null,
+    why,
   ]
     .filter(Boolean)
     .join(", ");
 
   return (
-    <div className="card-cell">
+    <div className="card-cell" data-why={why ?? undefined}>
       <button
         type="button"
         className={classes.join(" ")}

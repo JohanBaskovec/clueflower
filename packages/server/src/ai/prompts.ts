@@ -111,10 +111,20 @@ function describeForSeeker(card: CardView): string {
 function seekerCards(view: GameView) {
   const candidates = view.cards.flatMap((c, i) => (canPickCard(view, i) ? [describeForSeeker(c)] : []));
   const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
-  const amanitas = view.cards.filter((c, i) => !c.pickedForThem && isRuledOut(view, i)).map((c) => c.word);
-  const amanitasOut = amanitas.length
-    ? `Your other Amanitas, which cannot be flowers on your partner's side since you already found the one that was (they cannot be picked): ${list(amanitas)}`
-    : "";
+  const out = (kind: "amanita" | "weed") =>
+    view.cards.filter((c, i) => c.yours === kind && !c.pickedForThem && isRuledOut(view, i)).map((c) => c.word);
+  const amanitas = out("amanita");
+  const weeds = out("weed");
+  const amanitasOut = [
+    amanitas.length
+      ? `Your other Amanitas, which cannot be flowers on your partner's side since you already found the one that was (they cannot be picked): ${list(amanitas)}`
+      : "",
+    weeds.length
+      ? `Your other weeds, which cannot be flowers on your partner's side since you already found all of those that were (they cannot be picked): ${list(weeds)}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   return { candidates, ruledOut, amanitasOut };
 }
 

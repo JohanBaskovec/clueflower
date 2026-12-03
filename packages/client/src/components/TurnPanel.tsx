@@ -65,12 +65,15 @@ export function TurnPanel({ room, game, clue }: { room: RoomView; game: GameView
         {aiNote}
         <h2>{t.turn.firstClueTitle}</h2>
         {clue && <ClueForm game={game} clue={clue} />}
-        <p className="or">
-          {t.turn.or}{" "}
-          <button type="button" onClick={() => send({ type: "pass" })}>
-            {t.turn.letStart(partner)}
-          </button>
-        </p>
+        {/* With a friend, whoever has a clue just gives it; Claude waits to be asked. */}
+        {room.mode === "solo" && (
+          <p className="or">
+            {t.turn.or}{" "}
+            <button type="button" onClick={() => send({ type: "pass" })}>
+              {t.turn.letStart(partner)}
+            </button>
+          </p>
+        )}
         {errorNote}
       </div>
     );

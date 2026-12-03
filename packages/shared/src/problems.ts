@@ -26,6 +26,7 @@ export type ProblemCode =
   | "alreadyBloomed"
   | "alreadyPickedForPartner"
   | "amanitaRuledOut"
+  | "weedRuledOut"
   | "pickFirst"
   | "partnerFlowersDone"
   // Rooms
@@ -90,6 +91,7 @@ const TEXTS: Record<Language, Texts> = {
     alreadyBloomed: "That flower has already bloomed.",
     alreadyPickedForPartner: "That card was already picked for your partner.",
     amanitaRuledOut: "You already found the Amanita that was a flower for your partner: your other Amanitas cannot be.",
+    weedRuledOut: "You already found the {count} weeds that were flowers for your partner: your other weeds cannot be.",
     pickFirst: "Pick at least one card before stopping.",
     partnerFlowersDone: "All of your partner's flowers have bloomed; they pick the rest.",
     gameNotStarted: "The game has not started yet.",
@@ -141,6 +143,7 @@ const TEXTS: Record<Language, Texts> = {
     alreadyBloomed: "Cette fleur a déjà éclos.",
     alreadyPickedForPartner: "Cette carte a déjà été choisie pour ton partenaire.",
     amanitaRuledOut: "Tu as déjà trouvé l'amanite qui était une fleur pour ton partenaire : tes autres amanites ne peuvent pas l'être.",
+    weedRuledOut: "Tu as déjà trouvé les {count} mauvaises herbes qui étaient des fleurs pour ton partenaire : tes autres mauvaises herbes ne peuvent pas l'être.",
     pickFirst: "Choisis au moins une carte avant de t'arrêter.",
     partnerFlowersDone: "Toutes les fleurs de ton partenaire ont éclos ; il ou elle choisit les dernières.",
     gameNotStarted: "La partie n'a pas encore commencé.",

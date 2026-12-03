@@ -71,13 +71,13 @@ export function canPickNow(view: GameView): boolean {
 }
 
 /**
- * Your Amanitas that cannot be your partner's flower any more, because the
- * one that was has already bloomed (see `ruledOutForPartner`).
+ * Your Amanitas or weeds that cannot be your partner's flower any more,
+ * because all of those that were have been found (see `ruledOutForPartner`).
  */
 export function isRuledOut(view: GameView, index: number): boolean {
   return ruledOutForPartner(
     view.rules,
-    view.cards.map((c) => ({ own: c.yours, bloomed: c.bloomed })),
+    view.cards.map((c) => ({ own: c.yours, bloomed: c.bloomed, partnerFlower: c.pickedForThem && c.theirs === "flower" })),
     index,
   );
 }

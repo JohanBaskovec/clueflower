@@ -74,7 +74,10 @@ export interface Messages {
     maybe: string;
     target: string;
     partnerMaybe: (partner: Name) => string;
-    ruledOut: (partner: Name) => string;
+    /** Tooltips on the cards you cannot pick, while you pick. */
+    whyPicked: (kind: string, partner: Name) => string;
+    whyAmanitas: (partner: Name) => string;
+    whyWeeds: (n: number, partner: Name) => string;
     pick: (word: string) => string;
     linked: (clues: string) => string;
   };
@@ -203,7 +206,9 @@ const en: Messages = {
     maybe: "marked as maybe",
     target: "chosen for your clue",
     partnerMaybe: (p) => `marked as maybe by ${p.name}`,
-    ruledOut: (p) => `cannot be a flower on ${p.of} side`,
+    whyPicked: (kind, p) => `Already picked for ${p.name} (${kind} on ${p.of} side).`,
+    whyAmanitas: (p) => `You already found the Amanita that was a flower for ${p.name}: your other Amanitas cannot be.`,
+    whyWeeds: (n, p) => `You already found the ${n} weeds that were flowers for ${p.name}: your other weeds cannot be.`,
     pick: (word) => `Pick ${word}`,
     linked: (clues) => `your clue: ${clues}`,
   },
@@ -326,7 +331,11 @@ const fr: Messages = {
     maybe: "marquée comme possible",
     target: "choisie pour ton indice",
     partnerMaybe: (p) => `marquée comme possible par ${p.name}`,
-    ruledOut: (p) => `ne peut pas être une fleur du côté ${p.of}`,
+    whyPicked: (kind, p) => `Déjà choisie pour ${p.name} (${kind} du côté ${p.of}).`,
+    whyAmanitas: (p) =>
+      `Tu as déjà trouvé l'amanite qui était une fleur pour ${p.name}${nb}: tes autres amanites ne peuvent pas l'être.`,
+    whyWeeds: (n, p) =>
+      `Tu as déjà trouvé les ${n} mauvaises herbes qui étaient des fleurs pour ${p.name}${nb}: tes autres mauvaises herbes ne peuvent pas l'être.`,
     pick: (word) => `Choisir ${word}`,
     linked: (clues) => `ton indice${nb}: ${clues}`,
   },

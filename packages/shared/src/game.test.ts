@@ -255,6 +255,22 @@ describe("picking", () => {
     expect(isRuledOut(viewFor(state, "a"), find(state, "b", "amanita", "weed")[0]!)).toBe(false);
   });
 
+  it("rules out the picker's other weeds once the 5 that are their partner's flowers have bloomed", () => {
+    let state = play(newGame(), ["a", clue()]);
+    const other = find(state, "a", "weed", "weed")[0]!;
+    const partnerFlowers = find(state, "a", "flower", "weed");
+    expect(partnerFlowers).toHaveLength(5);
+    for (const index of partnerFlowers.slice(0, 4)) state = play(state, ["b", pick(index)]);
+    expect(isRuledOut(viewFor(state, "b"), other)).toBe(false);
+    state = play(state, ["b", pick(partnerFlowers[4])]);
+    expect(state.phase).toBe("guess");
+    const refused = applyAction(state, "b", pick(other));
+    expect(refused.ok ? null : refused.error).toEqual({ code: "weedRuledOut", params: { count: 5 } });
+    expect(canPickCard(viewFor(state, "b"), other)).toBe(false);
+    // b's Amanitas are not ruled out by this.
+    expect(isRuledOut(viewFor(state, "b"), find(state, "a", "weed", "amanita")[0]!)).toBe(false);
+  });
+
   it("rules out Amanitas in sudden death too", () => {
     let state = weedEveryDay(newGame());
     state = play(state, ["b", pick(find(state, "a", "flower", "amanita")[0])]);

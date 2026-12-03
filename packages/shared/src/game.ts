@@ -105,27 +105,53 @@ export function canPick(state: GameState, seat: Seat): boolean {
 }
 
 /**
+ * How many of a Gardener's cards of one kind are flowers on the partner's
+ * side: 1 of their Amanitas and 5 of their weeds with the default rules.
+ * Null for their flowers, which are not ruled out this way.
+ */
+export function partnerFlowersAmong(rules: RulesConfig, kind: CardKind): number | null {
+  const layout = keyLayout(rules);
+  if (kind === "amanita") return layout.flowerAmanita;
+  if (kind === "weed") return layout.flowerWeed;
+  return null;
+}
+
+/**
  * Whether a card is known not to be a flower on the partner's side, so a
- * pick for the partner cannot find anything there. Of a Gardener's Amanitas,
- * exactly `rules.flowerAmanitas` are flowers on the partner's side (the rest
- * are a weed and an Amanita there). Only the Gardener can find those, since
- * their partner never picks their own Amanita safely: once that many of the
- * Gardener's Amanitas have bloomed, the others are ruled out.
- * `cards[i].own` is the card's kind on the picking Gardener's side.
+ * pick for the partner cannot find anything there. Of a Gardener's Amanitas
+ * (or weeds), a fixed number are flowers on the partner's side
+ * (`partnerFlowersAmong`): once that many of them have been found as the
+ * partner's flowers, the others are ruled out.
+ * For each card, `own` is its kind on the picking Gardener's side, and
+ * `partnerFlower` whether it was found as a flower on the partner's side.
  */
 export function ruledOutForPartner(
   rules: RulesConfig,
-  cards: readonly { own: CardKind; bloomed: boolean }[],
+  cards: readonly { own: CardKind; bloomed: boolean; partnerFlower: boolean }[],
   index: number,
 ): boolean {
   const card = cards[index];
-  if (!card || card.bloomed || card.own !== "amanita") return false;
-  return cards.filter((c) => c.own === "amanita" && c.bloomed).length >= rules.flowerAmanitas;
+  if (!card || card.bloomed) return false;
+  const quota = partnerFlowersAmong(rules, card.own);
+  if (quota === null) return false;
+  return cards.filter((c) => c.own === card.own && c.partnerFlower).length >= quota;
 }
 
 /** The cards seen from one Gardener's side, for `ruledOutForPartner`. */
 function sideOf(state: GameState, seat: Seat) {
-  return state.cards.map((c) => ({ own: c.key[seat], bloomed: c.bloomed }));
+  const partner = partnerOf(seat);
+  return state.cards.map((c) => ({
+    own: c.key[seat],
+    bloomed: c.bloomed,
+    partnerFlower: c.revealed[partner] && c.key[partner] === "flower",
+  }));
+}
+
+/** The problem for picking a card that `ruledOutForPartner` rules out. */
+function ruledOutProblem(state: GameState, seat: Seat, index: number): Problem {
+  return state.cards[index]?.key[seat] === "weed"
+    ? problem("weedRuledOut", { count: partnerFlowersAmong(state.rules, "weed") ?? 0 })
+    : problem("amanitaRuledOut");
 }
 
 /** Lowercase, accents removed: "Pétale" and "petale" compare equal. */
@@ -241,7 +267,7 @@ function guess(state: GameState, seat: Seat, index: number): Result<GameState> {
   if (card.bloomed) return { ok: false, error: problem("alreadyBloomed") };
   if (card.revealed[giver]) return { ok: false, error: problem("alreadyPickedForPartner") };
   if (ruledOutForPartner(state.rules, sideOf(state, seat), index)) {
-    return { ok: false, error: problem("amanitaRuledOut") };
+    return { ok: false, error: ruledOutProblem(state, seat, index) };
   }
 
   card.revealed[giver] = true;
@@ -282,7 +308,7 @@ function suddenDeathPick(state: GameState, seat: Seat, index: number): Result<Ga
   if (card.bloomed) return { ok: false, error: problem("alreadyBloomed") };
   if (card.revealed[side]) return { ok: false, error: problem("alreadyPickedForPartner") };
   if (ruledOutForPartner(state.rules, sideOf(state, seat), index)) {
-    return { ok: false, error: problem("amanitaRuledOut") };
+    return { ok: false, error: ruledOutProblem(state, seat, index) };
   }
 
   card.revealed[side] = true;
