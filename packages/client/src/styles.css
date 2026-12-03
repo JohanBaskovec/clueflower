@@ -147,6 +147,11 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   padding: 0; overflow: hidden;
 }
 .card.with-art .card-word { display: none; }
+/* Weeds and Amanitas found stay in play for the other side: their word stays on the picture. */
+.board .card.with-art.show-word .card-word {
+  display: block; color: var(--ink); background: rgba(255, 253, 246, 0.92);
+  border-radius: 6px; padding: 2px 6px; max-width: calc(100% - 8px);
+}
 
 /* Dots: weeds already picked (bottom left: your side, bottom right: your partner's), and your partner's side at the end (top right). */
 .dot {

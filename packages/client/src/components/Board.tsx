@@ -4,8 +4,10 @@ import { useConnection } from "../ConnectionContext.js";
 import type { Messages, Name } from "../i18n/messages.js";
 import { useI18n } from "../i18n/I18nContext.js";
 
-/** Pictures for bloomed cards, given to the first cards to bloom in this order. */
-const CARD_ART = [
+const picture = (name: string) => `/cards/${name}.webp`;
+
+/** One vegetable per flower to find, given to cards in the order they bloom. */
+const FLOWER_ART = [
   "beets",
   "butternut",
   "cucumbers",
@@ -19,12 +21,51 @@ const CARD_ART = [
   "radishes",
   "peppers",
   "rhubarb",
-].map((name) => `/cards/${name}.webp`);
+  "broccoli",
+  "leeks",
+].map(picture);
 
-/** Card index → picture, following the order in which cards bloomed. */
-function artByCard(game: GameView): Map<number, string> {
-  const bloomed = game.log.flatMap((e) => (e.type === "reveal" && e.kind === "flower" ? [e.index] : []));
-  return new Map(bloomed.slice(0, CARD_ART.length).map((index, i) => [index, CARD_ART[i] as string]));
+/** Weeds found, in turn; used again from the first once all are shown. */
+const WEED_ART = ["weeds-1", "weeds-2", "weeds-3", "weeds-4"].map(picture);
+const AMANITA_ART = picture("poison-bed");
+
+interface CardArt {
+  src: string;
+  /**
+   * Weeds and Amanitas stay in play for the other side of the key, so their
+   * word stays readable on the picture. Found flowers are out of play: the
+   * picture covers the word.
+   */
+  showWord: boolean;
+}
+
+/** Card index → picture, following the order in which cards were revealed. */
+function artByCard(game: GameView): Map<number, CardArt> {
+  const art = new Map<number, CardArt>();
+  let flowers = 0;
+  let weeds = 0;
+  for (const event of game.log) {
+    if (event.type !== "reveal") continue;
+    const current = art.get(event.index);
+    if (event.kind === "flower") {
+      const src = FLOWER_ART[flowers++];
+      if (src) art.set(event.index, { src, showWord: false });
+      else art.delete(event.index);
+    } else if (event.kind === "amanita") {
+      art.set(event.index, { src: AMANITA_ART, showWord: true });
+    } else if (!current) {
+      art.set(event.index, { src: WEED_ART[weeds++ % WEED_ART.length] as string, showWord: true });
+    }
+  }
+  return art;
+}
+
+/** The pictures likely to be needed next, so they show at once. */
+function nextPictures(game: GameView): string[] {
+  const reveals = game.log.filter((e) => e.type === "reveal");
+  const flowers = reveals.filter((e) => e.kind === "flower").length;
+  const weeds = reveals.filter((e) => e.kind === "weed").length;
+  return [...FLOWER_ART.slice(flowers, flowers + 2), WEED_ART[weeds % WEED_ART.length] as string, AMANITA_ART];
 }
 
 /**
@@ -67,10 +108,11 @@ export function Board({ game, partner, mode, marked, onToggle }: Props) {
   const art = artByCard(game);
   const clues = yourCluesByCard(game);
 
-  // Load the next pictures in line early, so a card shows its picture as soon as it blooms.
+  // Load the next pictures in line early, so a card shows its picture as soon as it is revealed.
+  const upcoming = nextPictures(game).join(" ");
   useEffect(() => {
-    for (const src of CARD_ART.slice(art.size, art.size + 2)) new Image().src = src;
-  }, [art.size]);
+    for (const src of upcoming.split(" ")) new Image().src = src;
+  }, [upcoming]);
 
   async function pick(index: number) {
     setError(await connection.sendAction({ type: "guess", index }));
@@ -91,7 +133,7 @@ export function Board({ game, partner, mode, marked, onToggle }: Props) {
               card={card}
               partner={partner}
               t={t}
-              art={card.bloomed ? art.get(index) : undefined}
+              art={art.get(index)}
               clues={clues.get(index) ?? []}
               mode={mode}
               clickable={tappable}
@@ -111,8 +153,8 @@ interface CardTileProps {
   card: CardView;
   partner: Name;
   t: Messages;
-  /** Picture for a bloomed card, if it has one. */
-  art: string | undefined;
+  /** Picture for a revealed card, if it has one. */
+  art: CardArt | undefined;
   /** Your clues meant for this card. */
   clues: string[];
   mode: BoardMode;
@@ -131,6 +173,7 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
   if (clickable) classes.push("clickable");
   if (marked) classes.push("marked");
   if (art) classes.push("with-art");
+  if (art?.showWord) classes.push("show-word");
 
   const label = [
     card.word,
@@ -153,8 +196,8 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
         onClick={onTap}
         aria-label={label}
         aria-pressed={clickable ? marked : undefined}
-        style={art ? { backgroundImage: `url(${art})` } : undefined}
-        title={art ? card.word : undefined}
+        style={art ? { backgroundImage: `url(${art.src})` } : undefined}
+        title={art && !art.showWord ? card.word : undefined}
       >
         <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
           {card.word}
