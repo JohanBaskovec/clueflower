@@ -1,4 +1,4 @@
-import { type Clue, DEFAULT_RULES, type GameView, seededRng } from "@clueflower/shared";
+import { type Clue, DEFAULT_RULES, type GameView, type Language, seededRng, WORDS } from "@clueflower/shared";
 import { describe, expect, it, vi } from "vitest";
 import { AiLimitError, describeAiError } from "./ai/errors.js";
 import { createPracticeBot } from "./ai/practiceBot.js";
@@ -8,7 +8,7 @@ import { newRoomState, RoomLogic } from "./room.js";
 const firstOpen = async (view: GameView) => [view.cards.findIndex((c) => !c.bloomed && !c.pickedForThem)];
 const CLUE = { type: "giveClue", word: "zzzyx", count: 1 } as const;
 
-function room(mode: "solo" | "duo", ai: Partial<AiGardener> = {}) {
+function room(mode: "solo" | "duo", ai: Partial<AiGardener> = {}, language: Language = "en") {
   const gardener: AiGardener = {
     kind: "claude",
     giveClue: async (): Promise<Clue> => ({ word: "zzzyx", count: 1 }),
@@ -16,7 +16,7 @@ function room(mode: "solo" | "duo", ai: Partial<AiGardener> = {}) {
     ...ai,
   };
   const onChange = vi.fn();
-  const state = newRoomState("ABCD", { mode, playerId: "alice-123" }, DEFAULT_RULES, seededRng(7));
+  const state = newRoomState("ABCD", { mode, language, playerId: "alice-123" }, DEFAULT_RULES, seededRng(7));
   const logic = new RoomLogic(state, {
     ai: gardener,
     fallbackAi: createPracticeBot(seededRng(3)),
@@ -118,14 +118,14 @@ describe("RoomLogic", () => {
 
   it("falls back to the practice bot and tells the players why", async () => {
     const giveClue = vi.fn(async (): Promise<Clue> => {
-      throw new AiLimitError("Claude has helped as many gardens as it can today.");
+      throw new AiLimitError("aiDailyBudget");
     });
     const { logic, state } = room("solo", { giveClue });
     logic.join("alice-123");
     logic.act("alice-123", { type: "pass" });
     await flush();
     expect(state.game?.phase).toBe("guess");
-    expect(logic.viewFor("a").ai?.error).toMatch(/as many gardens/);
+    expect(logic.viewFor("a").ai?.error).toEqual({ code: "aiDailyBudget" });
   });
 
   it("deals a new game on a rematch", () => {
@@ -135,6 +135,33 @@ describe("RoomLogic", () => {
     expect(logic.rematch("alice-123").ok).toBe(true);
     expect(state.game).toMatchObject({ phase: "clue", day: 1, clueGiver: null });
     expect(state.gameNumber).toBe(2);
+  });
+
+  it("deals every game of a French room in French, rematches included", () => {
+    const { logic, state } = room("duo", {}, "fr");
+    logic.join("bob-45678");
+    expect(logic.viewFor("a").language).toBe("fr");
+    expect(state.game!.cards.every((c) => WORDS.fr.includes(c.word))).toBe(true);
+    state.game!.phase = "lost";
+    logic.rematch("bob-45678");
+    expect(state.game!.language).toBe("fr");
+    expect(state.game!.cards.every((c) => WORDS.fr.includes(c.word))).toBe(true);
+  });
+
+  it("lets the practice bot give French clues in a French room", async () => {
+    const bot = createPracticeBot(seededRng(1));
+    const { logic, state } = room("solo", { giveClue: bot.giveClue }, "fr");
+    logic.join("alice-123");
+    logic.act("alice-123", { type: "pass" });
+    await flush();
+    expect(state.game!.clue?.word).toBe("jardin");
+  });
+
+  it("reports refused moves as codes", () => {
+    const { logic } = room("duo");
+    logic.join("bob-45678");
+    logic.act("bob-45678", CLUE);
+    expect(logic.act("bob-45678", { type: "guess", index: 0 })).toEqual({ ok: false, error: { code: "ownClue" } });
   });
 
   it("refuses a rematch while the game runs", () => {

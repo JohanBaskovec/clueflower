@@ -2,6 +2,8 @@ import {
   type Action,
   type ClientMessage,
   FATAL_CLOSE_CODES,
+  type Problem,
+  problem,
   type RoomView,
   type ServerMessage,
 } from "@clueflower/shared";
@@ -12,7 +14,7 @@ export interface ConnectionEvents {
   onRoom: (room: RoomView) => void;
   onStatus: (status: ConnectionStatus) => void;
   /** The server refused the connection for good (unknown room, room full…). */
-  onFatal: (error: string) => void;
+  onFatal: (error: Problem) => void;
 }
 
 const FATAL = new Set<number>(Object.values(FATAL_CLOSE_CODES));
@@ -25,7 +27,7 @@ export class RoomConnection {
   private retries = 0;
   private stopped = false;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly pending = new Map<number, (error: string | null) => void>();
+  private readonly pending = new Map<number, (error: Problem | null) => void>();
 
   constructor(
     private readonly roomId: string,
@@ -49,7 +51,7 @@ export class RoomConnection {
     ws.onclose = (event) => {
       if (this.ws !== ws) return;
       this.ws = null;
-      this.failPending("Connection lost. Try again.");
+      this.failPending(problem("connectionLost"));
       if (this.stopped || FATAL.has(event.code)) {
         this.events.onStatus("closed");
         return;
@@ -67,25 +69,25 @@ export class RoomConnection {
     this.ws = null;
   }
 
-  /** Sends a move. Resolves to an error message, or null on success. */
-  sendAction(action: Action): Promise<string | null> {
+  /** Sends a move. Resolves to the problem, or null on success. */
+  sendAction(action: Action): Promise<Problem | null> {
     return this.request((id) => ({ type: "action", id, action }));
   }
 
-  requestRematch(): Promise<string | null> {
+  requestRematch(): Promise<Problem | null> {
     return this.request((id) => ({ type: "rematch", id }));
   }
 
-  private request(build: (id: number) => ClientMessage): Promise<string | null> {
+  private request(build: (id: number) => ClientMessage): Promise<Problem | null> {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      return Promise.resolve("Not connected to the garden. Reconnecting…");
+      return Promise.resolve(problem("notConnected"));
     }
     const id = this.nextId++;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        resolve("The garden server did not answer. Try again.");
+        resolve(problem("noAnswer"));
       }, ACK_TIMEOUT_MS);
       this.pending.set(id, (error) => {
         clearTimeout(timer);
@@ -113,7 +115,7 @@ export class RoomConnection {
     }
   }
 
-  private failPending(error: string): void {
+  private failPending(error: Problem): void {
     for (const resolve of this.pending.values()) resolve(error);
     this.pending.clear();
   }

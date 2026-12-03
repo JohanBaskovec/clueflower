@@ -1,7 +1,9 @@
-import type { RoomView } from "@clueflower/shared";
+import { LANGUAGE_NAMES, type RoomView } from "@clueflower/shared";
 import { useState } from "react";
+import { useI18n } from "../i18n/I18nContext.js";
 
 export function WaitingRoom({ room }: { room: RoomView }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const link = `${window.location.origin}${window.location.pathname}?room=${room.roomId}`;
 
@@ -16,14 +18,14 @@ export function WaitingRoom({ room }: { room: RoomView }) {
 
   return (
     <div className="panel waiting">
-      <h2>Waiting for your fellow Gardener</h2>
-      <p>Send them this link. The game starts as soon as they open it.</p>
+      <h2>{t.waiting.title}</h2>
+      <p>{t.waiting.body}</p>
       <div className="share">
         <code>{link}</code>
-        <button type="button" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
+        <button type="button" onClick={copy}>{copied ? t.waiting.copied : t.waiting.copy}</button>
       </div>
       <p className="muted">
-        Garden code: <strong>{room.roomId}</strong>
+        {t.waiting.code}: <strong>{room.roomId}</strong> · {t.waiting.words(LANGUAGE_NAMES[room.language])}
       </p>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { CreateRoomResponse } from "@clueflower/shared";
+import { type CreateRoomResponse, problem } from "@clueflower/shared";
 import type { Env } from "./env.js";
 import { CreateRoomSchema } from "./validation.js";
 
@@ -30,10 +30,10 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return json({ ok: false, error: "Invalid request." } satisfies CreateRoomResponse, 400);
+    return json({ ok: false, error: problem("invalidRequest") } satisfies CreateRoomResponse, 400);
   }
   const parsed = CreateRoomSchema.safeParse(body);
-  if (!parsed.success) return json({ ok: false, error: "Invalid request." } satisfies CreateRoomResponse, 400);
+  if (!parsed.success) return json({ ok: false, error: problem("invalidRequest") } satisfies CreateRoomResponse, 400);
 
   const guard = env.GUARD.get(env.GUARD.idFromName("global"));
   const allowed = await guard.allowRoom(await visitorKey(request), parsed.data.mode);
@@ -45,7 +45,7 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
     const created = await room.init(roomId, parsed.data);
     if (created.ok) return json({ ok: true, data: { roomId } } satisfies CreateRoomResponse);
   }
-  return json({ ok: false, error: "Could not find a free garden code. Try again." } satisfies CreateRoomResponse, 503);
+  return json({ ok: false, error: problem("noFreeCode") } satisfies CreateRoomResponse, 503);
 }
 
 export default {
@@ -53,7 +53,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/rooms") {
-      if (request.method !== "POST") return json({ ok: false, error: "Use POST." }, 405);
+      if (request.method !== "POST") return json({ ok: false, error: problem("invalidRequest") }, 405);
       return createRoom(request, env);
     }
 
@@ -66,7 +66,7 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(roomId)).fetch(request);
     }
 
-    if (url.pathname.startsWith("/api/")) return json({ ok: false, error: "Not found." }, 404);
+    if (url.pathname.startsWith("/api/")) return json({ ok: false, error: problem("invalidRequest") }, 404);
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

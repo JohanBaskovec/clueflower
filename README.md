@@ -5,6 +5,8 @@ A cooperative word-association game for the browser. Two Gardeners, each seeing 
 - **Solo**: play with an AI Gardener (Claude) as your partner.
 - **Duo**: share a room link and play with a friend.
 
+Games are in English or French: the word language is picked when a room is created, and each player can switch the interface between English and French at any time.
+
 Design doc (rules, architecture, roadmap): [docs/design.md](docs/design.md)
 
 It runs entirely on Cloudflare: one Worker serves the React app and the API, and each game room is a Durable Object holding both players' WebSockets.
@@ -93,4 +95,5 @@ Key ideas:
 - **The server is authoritative.** Only the room's Durable Object holds both sides of the key. Each player receives `viewFor(state, seat)`, so a browser never sees the partner's side.
 - **Rules are pure functions** in `packages/shared/src/game.ts`, driven by a `RulesConfig` object (`packages/shared/src/rules.ts`). Variants such as bigger boards or hit points are config changes.
 - **Room logic is transport-free** (`packages/server/src/room.ts`) and unit-tested; the Durable Object (`src/durable/gardenRoom.ts`) only adds storage and WebSockets.
+- **Game language and interface language are separate.** The room's language sets the words (`packages/shared/src/words.ts`); interface text lives in `packages/client/src/i18n/messages.ts`, and server errors travel as codes (`packages/shared/src/problems.ts`) that each browser shows in its own language.
 - **The API key stays on the server** as a Worker secret. The client never talks to the Claude API.

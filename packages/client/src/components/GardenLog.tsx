@@ -1,46 +1,49 @@
 import type { GameEvent, GameView, RoomView } from "@clueflower/shared";
-import { partnerOf } from "@clueflower/shared";
-import { who } from "../names.js";
-import { KIND_ICON } from "./Board.js";
+import type { Messages, Name } from "../i18n/messages.js";
+import { useI18n } from "../i18n/I18nContext.js";
+import { partnerName } from "../names.js";
 
-function describe(event: GameEvent, room: RoomView): string {
+function describe(event: GameEvent, you: RoomView["you"]["seat"], partner: Name, t: Messages): string {
   switch (event.type) {
     case "clue":
-      return `${who(room, event.by).Name}: ${event.clue.word.toUpperCase()} ${event.clue.count}`;
-    case "reveal": {
-      const side = event.side === room.you.seat ? "your" : `${who(room, event.side).name}'s`;
+      return t.log.clue(event.by === you, partner, `${event.clue.word.toUpperCase()} ${event.clue.count}`);
+    case "reveal":
       return event.kind === "flower"
-        ? `${KIND_ICON.flower} ${event.word} bloomed`
+        ? t.log.bloomed(event.word)
         : event.kind === "weed"
-          ? `${KIND_ICON.weed} ${event.word} was a weed on ${side} side`
-          : `${KIND_ICON.amanita} ${event.word} was an Amanita on ${side} side!`;
-    }
+          ? t.log.weed(event.word, event.side === you, partner)
+          : t.log.amanita(event.word, event.side === you, partner);
     case "endGuessing":
-      return `${who(room, event.by).Name} stopped for the day`;
+      return t.log.stopped(event.by === you, partner);
     case "pass":
-      return `${who(room, event.by).Name} let ${who(room, partnerOf(event.by)).name} give the first clue`;
+      return t.log.passed(event.by === you, partner);
     case "suddenDeath":
-      return "🌙 Sudden death: no more clues, any miss loses";
+      return t.log.suddenDeath;
     case "won":
-      return "🌼 Every flower bloomed";
+      return t.log.won;
     case "lost":
       return event.reason === "amanita"
-        ? "The garden was poisoned"
+        ? t.log.lostAmanita
         : event.reason === "suddenDeath"
-          ? "A weed in sudden death"
-          : "The season ended";
+          ? t.log.lostSuddenDeath
+          : t.log.lostOutOfDays;
   }
 }
 
 export function GardenLog({ room, game }: { room: RoomView; game: GameView }) {
+  const { t } = useI18n();
   if (game.log.length === 0) return null;
+  const partner = partnerName(room, t);
   return (
     <details className="garden-log" open>
-      <summary>Garden journal</summary>
+      <summary>{t.log.title}</summary>
       <ol>
         {game.log.map((event, i) => (
           <li key={i} className={event.type}>
-            <span className="day">Day {event.day}</span> {describe(event, room)}
+            <span className="day">
+              {t.log.day} {event.day}
+            </span>{" "}
+            {describe(event, room.you.seat, partner, t)}
           </li>
         ))}
       </ol>

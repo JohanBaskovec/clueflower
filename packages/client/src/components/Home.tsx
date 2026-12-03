@@ -1,6 +1,7 @@
-import type { GameMode } from "@clueflower/shared";
+import { type GameMode, type Language, LANGUAGE_NAMES, LANGUAGES, type Problem } from "@clueflower/shared";
 import { useState } from "react";
 import { createRoom } from "../api.js";
+import { useI18n } from "../i18n/I18nContext.js";
 import { getPlayerId } from "../player.js";
 
 interface Props {
@@ -8,13 +9,16 @@ interface Props {
 }
 
 export function Home({ onEnterRoom }: Props) {
+  const { lang, t, describe } = useI18n();
+  // The game's words: chosen per room, starting from the interface language.
+  const [words, setWords] = useState<Language>(lang);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
 
   async function start(mode: GameMode) {
     setBusy(true);
     setError(null);
-    const res = await createRoom({ mode, playerId: getPlayerId() });
+    const res = await createRoom({ mode, language: words, playerId: getPlayerId() });
     setBusy(false);
     if (res.ok) onEnterRoom(res.data.roomId);
     else setError(res.error);
@@ -22,31 +26,36 @@ export function Home({ onEnterRoom }: Props) {
 
   return (
     <section className="home">
-      <h1>Grow a garden with one-word clues</h1>
-      <p className="lead">
-        You and your partner each see a different side of the garden key. Take turns giving one-word clues
-        that lead the other to your flowers. Find all 15 flowers in 9 days, and never pick an Amanita.
-      </p>
+      <h1>{t.home.title}</h1>
+      <p className="lead">{t.home.lead}</p>
+
+      <fieldset className="choice-picker">
+        <legend>{t.home.wordsLegend}</legend>
+        {LANGUAGES.map((l) => (
+          <label key={l} className={words === l ? "selected" : ""} lang={l}>
+            <input type="radio" name="words" value={l} checked={words === l} onChange={() => setWords(l)} />
+            {LANGUAGE_NAMES[l]}
+          </label>
+        ))}
+        <p className="muted hint">{t.home.wordsHint}</p>
+      </fieldset>
 
       <div className="mode-buttons">
         <button type="button" className="primary" disabled={busy} onClick={() => start("solo")}>
-          Play with Claude
+          {t.home.playClaude}
         </button>
         <button type="button" disabled={busy} onClick={() => start("duo")}>
-          Play with a friend
+          {t.home.playFriend}
         </button>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error">{describe(error)}</p>}
 
       <details className="how-to">
-        <summary>How to play</summary>
+        <summary>{t.home.howTo}</summary>
         <ul>
-          <li>Each Gardener sees 25 words and their own side of the key: 9 🌸 flowers, 13 🌿 weeds and 3 🍄 Amanitas.</li>
-          <li>The two sides overlap: 3 flowers are flowers for both of you, and one Amanita is deadly for both. A flower on your side can be an Amanita on your partner's.</li>
-          <li>Whoever has a good clue first starts. A clue is one word and a number, like <em>petal 3</em>, pointing to flowers on your side.</li>
-          <li>Your partner picks cards one at a time, judged by your side. A flower lets them keep going, a weed ends the day, an Amanita loses the game.</li>
-          <li>Then it's their turn to give a clue. Find all 15 flowers before the 9 days are over.</li>
-          <li>🌙 Flowers left after day 9? Sudden death: no more clues, each of you picks the other's last flowers, and any miss loses.</li>
+          {t.home.rules.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
         </ul>
       </details>
     </section>

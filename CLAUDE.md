@@ -20,4 +20,5 @@ The server is a Cloudflare Worker (`packages/server/src/worker.ts`) with one `Ga
 - Keep room rules in `room.ts` (transport-free, tested); Durable Objects only add storage and sockets.
 - Every Claude API request must pass the app-side budget check (`beforeRequest` hook). Validate all browser input with the zod schemas in `validation.ts`.
 - The Anthropic SDK is used only in `packages/server/src/ai`. The API key must never reach the client.
+- Two languages: the game language (card words and clues, chosen per room) and the interface language (per player, switchable anytime). Never hardcode display text: interface strings go in `client/src/i18n/messages.ts` and errors are `Problem` codes in `shared/src/problems.ts`, each with both English and French text. The server never sends display text.
 - Theme vocabulary: players are Gardeners (each day one is the Clue Giver and the other the Seeker), cards are flowers, weeds and Amanitas; turns are days. Never use another game's name or assets.

@@ -1,7 +1,10 @@
-import { type Clue, type GameView, type Rng, validateClue } from "@clueflower/shared";
+import { type Clue, type GameView, type Language, type Rng, validateClue } from "@clueflower/shared";
 import type { AiGardener } from "./types.js";
 
-const CLUE_WORDS = ["garden", "bloom", "petal", "sprout", "meadow", "blossom", "seedling", "orchard"];
+const CLUE_WORDS: Record<Language, string[]> = {
+  en: ["garden", "bloom", "petal", "sprout", "meadow", "blossom", "seedling", "orchard"],
+  fr: ["jardin", "pétale", "bourgeon", "prairie", "verger", "semis", "bouquet", "potager"],
+};
 
 /**
  * A rule-abiding but clueless partner, used when no API key is set and as a
@@ -11,7 +14,7 @@ export function createPracticeBot(rng: Rng = Math.random): AiGardener {
   return {
     kind: "practice",
     async giveClue(view: GameView): Promise<Clue> {
-      for (const word of CLUE_WORDS) {
+      for (const word of CLUE_WORDS[view.language]) {
         const clue = { word, count: 1 };
         if (validateClue(view.cards, view.yourFlowersLeft, clue) === null) return clue;
       }

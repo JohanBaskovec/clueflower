@@ -1,17 +1,9 @@
-import type { RoomView, Seat } from "@clueflower/shared";
+import type { RoomView } from "@clueflower/shared";
+import type { Messages, Name } from "./i18n/messages.js";
 
-/** How to refer to the other Gardener: "Claude", "The practice bot" or "Your partner". */
-export function partnerName(room: RoomView): { name: string; Name: string } {
+/** How to refer to the other Gardener: Claude, the practice bot, or your partner. */
+export function partnerName(room: RoomView, t: Messages): Name {
   const partner = room.seats.find((s) => s.seat !== room.you.seat);
-  if (partner?.isAi) {
-    return room.ai?.kind === "claude"
-      ? { name: "Claude", Name: "Claude" }
-      : { name: "the practice bot", Name: "The practice bot" };
-  }
-  return { name: "your partner", Name: "Your partner" };
-}
-
-/** "You" or the partner's name, for a seat. */
-export function who(room: RoomView, seat: Seat): { name: string; Name: string } {
-  return seat === room.you.seat ? { name: "you", Name: "You" } : partnerName(room);
+  if (partner?.isAi) return room.ai?.kind === "claude" ? t.names.claude : t.names.practice;
+  return t.names.partner;
 }

@@ -2,6 +2,8 @@ import {
   type CreateRoomRequest,
   DEFAULT_RULES,
   FATAL_CLOSE_CODES,
+  type Problem,
+  problem,
   type Result,
   type ServerMessage,
 } from "@clueflower/shared";
@@ -31,13 +33,18 @@ export class GardenRoomObject extends DurableObject<Env> {
       const saved = await ctx.storage.get<RoomState>("room");
       // Rooms saved under the first rules (Clue Giver and Seeker seats) cannot be resumed.
       if (saved && !("a" in saved.seats)) await ctx.storage.deleteAll();
-      else if (saved) this.attach(saved);
+      else if (saved) {
+        // Rooms from before the French version were all English.
+        saved.language ??= "en";
+        if (saved.game) saved.game.language ??= "en";
+        this.attach(saved);
+      }
     });
   }
 
   /** Called once by the Worker when the room is created. */
   async init(roomId: string, req: CreateRoomRequest): Promise<Result<null>> {
-    if (this.logic) return { ok: false, error: "Room id already taken." };
+    if (this.logic) return { ok: false, error: problem("roomIdTaken") };
     this.attach(newRoomState(roomId, req, DEFAULT_RULES, Math.random));
     await this.persist();
     return { ok: true, value: null };
@@ -50,9 +57,9 @@ export class GardenRoomObject extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
 
     if (playerId.length < 8 || playerId.length > 64) {
-      this.reject(server, FATAL_CLOSE_CODES.badRequest, "Missing player id.");
+      this.reject(server, FATAL_CLOSE_CODES.badRequest, problem("missingPlayerId"));
     } else if (!this.logic) {
-      this.reject(server, FATAL_CLOSE_CODES.roomNotFound, "This garden does not exist (or has been cleared).");
+      this.reject(server, FATAL_CLOSE_CODES.roomNotFound, problem("roomNotFound"));
     } else {
       server.serializeAttachment({ playerId } satisfies Attachment);
       const joined = this.logic.join(playerId);
@@ -127,15 +134,11 @@ export class GardenRoomObject extends DurableObject<Env> {
   /** App-side budgets, checked before every Claude API request. */
   private async reserveAiCall(state: RoomState, settings: Settings): Promise<void> {
     if (state.aiCalls >= settings.aiMaxCallsPerRoom) {
-      throw new AiLimitError(
-        "This garden has used its share of Claude's help, so the practice bot is playing. Start a new game from the home page to play with Claude again.",
-      );
+      throw new AiLimitError("aiRoomBudget");
     }
     const guard = this.env.GUARD.get(this.env.GUARD.idFromName("global"));
     if (!(await guard.takeAiCall())) {
-      throw new AiLimitError(
-        "Claude has helped as many gardens as it can today, so the practice bot is playing until tomorrow (UTC).",
-      );
+      throw new AiLimitError("aiDailyBudget");
     }
     state.aiCalls += 1;
     await this.persist();
@@ -178,8 +181,8 @@ export class GardenRoomObject extends DurableObject<Env> {
     }
   }
 
-  private reject(ws: WebSocket, code: number, error: string): void {
+  private reject(ws: WebSocket, code: number, error: Problem): void {
     this.send(ws, { type: "fatal", error });
-    ws.close(code, error.slice(0, 120));
+    ws.close(code, error.code);
   }
 }

@@ -1,9 +1,12 @@
+import { LANGUAGES } from "@clueflower/shared";
 import { z } from "zod";
 
 /** Runtime checks for everything that arrives from a browser. */
 
 export const CreateRoomSchema = z.object({
   mode: z.enum(["solo", "duo"]),
+  // Older clients send no language: their rooms are English.
+  language: z.enum(LANGUAGES).default("en"),
   playerId: z.string().min(8).max(64),
 });
 

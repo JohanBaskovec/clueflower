@@ -1,9 +1,12 @@
+import type { Language } from "./language.js";
+
 /**
- * Clueflower's own word list: common, concrete English nouns that suggest
- * several meanings, so clues can link them in more than one way.
- * Add words freely; duplicates are removed when a board is dealt.
+ * Clueflower's own word lists: common, concrete nouns that suggest several
+ * meanings, so clues can link them in more than one way. One word per card,
+ * no spaces or hyphens. Add words freely; duplicates are removed when a
+ * board is dealt.
  */
-export const WORDS: readonly string[] = [
+export const WORDS_EN: readonly string[] = [
   "ANCHOR", "ANGEL", "ANT", "APPLE", "ARMOR", "ARROW", "ATLAS", "AVALANCHE",
   "BADGE", "BALLOON", "BAND", "BANK", "BARK", "BAT", "BATTERY", "BEACH",
   "BEAM", "BEAR", "BELL", "BELT", "BENCH", "BICYCLE", "BISCUIT", "BLADE",
@@ -46,3 +49,52 @@ export const WORDS: readonly string[] = [
   "WHISTLE", "WIND", "WINDOW", "WING", "WITCH", "WIZARD", "WOLF", "WOOL",
   "YARN", "ZEBRA",
 ];
+
+/** French nouns, written in capitals with their accents. */
+export const WORDS_FR: readonly string[] = [
+  "ABEILLE", "AIGLE", "AIGUILLE", "AILE", "ALBUM", "AMANDE", "AMBULANCE", "ANCRE",
+  "ANGE", "ANNEAU", "ARAIGNÉE", "ARBRE", "ARC", "ARDOISE", "ARMURE", "ASSIETTE",
+  "ATLAS", "AVION", "AVOCAT", "BAGUE", "BAGUETTE", "BALAI", "BALANCE", "BALEINE",
+  "BALLE", "BALLON", "BANANE", "BANC", "BANDE", "BANQUE", "BARBE", "BARQUE",
+  "BATEAU", "BATTERIE", "BÂTON", "BERCEAU", "BIBERON", "BIJOU", "BILLET", "BISCUIT",
+  "BOIS", "BOÎTE", "BOMBE", "BONBON", "BOTTE", "BOUCHE", "BOUCHON", "BOUGIE",
+  "BOUSSOLE", "BOUTEILLE", "BOUTON", "BRANCHE", "BRAS", "BROSSE", "BUREAU", "CÂBLE",
+  "CADRE", "CAFÉ", "CAGE", "CAISSE", "CALENDRIER", "CAMÉRA", "CAMION", "CANARD",
+  "CANON", "CAPE", "CARTE", "CASQUE", "CASTOR", "CEINTURE", "CERCLE", "CERF",
+  "CERVEAU", "CHAÎNE", "CHAISE", "CHAMEAU", "CHAPEAU", "CHARME", "CHÂTEAU", "CHAUSSETTE",
+  "CHEMINÉE", "CHÈVRE", "CHEVAL", "CHOCOLAT", "CIBLE", "CIEL", "CIRQUE", "CITRON",
+  "CLÉ", "CLOCHE", "CLOU", "CLOWN", "CŒUR", "COFFRE", "COL", "COLLE",
+  "COMÈTE", "COQ", "COQUILLE", "CORDE", "CORNE", "CÔTE", "COTON", "COU",
+  "COURONNE", "COUTEAU", "CRABE", "CRAIE", "CRÂNE", "CRAYON", "CRISTAL", "CROCHET",
+  "CUBE", "CUISINE", "CUIVRE", "DAME", "DANSE", "DAUPHIN", "DENT", "DÉSERT",
+  "DIAMANT", "DINOSAURE", "DISQUE", "DOIGT", "DRAGON", "DRAPEAU", "ÉCHELLE", "ÉCHO",
+  "ÉCLAIR", "ÉCOLE", "ÉCRAN", "ÉCUREUIL", "ÉGLISE", "ÉLÉPHANT", "ENCRE", "ENVELOPPE",
+  "ÉPÉE", "ÉPONGE", "ESCALIER", "ÉTOILE", "FANTÔME", "FARINE", "FÉE", "FENÊTRE",
+  "FER", "FERME", "FEU", "FEUILLE", "FIL", "FILET", "FLÈCHE", "FLÛTE",
+  "FORÊT", "FOSSILE", "FOUR", "FOURCHETTE", "FOURMI", "FRAISE", "FROMAGE", "FUSÉE",
+  "GANT", "GÂTEAU", "GÉANT", "GLACE", "GLOBE", "GOMME", "GORILLE", "GRENOUILLE",
+  "GRILLE", "GUITARE", "HACHE", "HARPE", "HÉLICE", "HIBOU", "HÔPITAL", "HORLOGE",
+  "HÔTEL", "ÎLE", "JOUET", "JOURNAL", "JUGE", "JUMELLES", "LAINE", "LAMPE",
+  "LANCE", "LAPIN", "LASER", "LETTRE", "LION", "LIT", "LIVRE", "LOUP",
+  "LUNE", "LUNETTES", "MAGICIEN", "MAIN", "MANCHE", "MARCHÉ", "MARTEAU", "MASQUE",
+  "MÉDAILLE", "MÉDECIN", "MER", "MÉTRO", "MIEL", "MIROIR", "MONTAGNE", "MONTRE",
+  "MOTEUR", "MOUCHE", "MOULIN", "MOUTON", "MUR", "MUSÉE", "NEIGE", "NID",
+  "NŒUD", "NUAGE", "NUIT", "ŒUF", "OISEAU", "OMBRE", "OR", "ORANGE",
+  "ORCHESTRE", "OREILLE", "ORGUE", "OS", "OURS", "PAILLE", "PAIN", "PALAIS",
+  "PALMIER", "PANIER", "PAPIER", "PAPILLON", "PARACHUTE", "PARAPLUIE", "PATTE", "PÊCHE",
+  "PEIGNE", "PELLE", "PENDULE", "PERLE", "PHARE", "PIANO", "PIÈCE", "PIED",
+  "PIERRE", "PILE", "PILOTE", "PINCEAU", "PIRATE", "PISTE", "PLAGE", "PLANCHE",
+  "PLANÈTE", "PLUME", "PNEU", "POCHE", "POÊLE", "POINTE", "POISSON", "POMME",
+  "PONT", "PORTE", "POUPÉE", "PRINCESSE", "PRISON", "PYRAMIDE", "QUILLE", "RACINE",
+  "RADIO", "RAISIN", "RAQUETTE", "RAT", "RÈGLE", "REINE", "REQUIN", "RIDEAU",
+  "ROBE", "ROBOT", "ROCHER", "ROI", "ROUE", "RUBAN", "RUCHE", "SABLE",
+  "SAC", "SAPIN", "SATELLITE", "SAVON", "SCIE", "SEL", "SERPENT", "SIFFLET",
+  "SINGE", "SIRÈNE", "SOLDAT", "SOLEIL", "SOURIS", "STATUE", "STYLO", "SUCRE",
+  "TABLE", "TABLEAU", "TAMBOUR", "TAPIS", "TAUREAU", "TÉLESCOPE", "TEMPLE", "TENTE",
+  "TERRE", "TÊTE", "THÉ", "TIGRE", "TIROIR", "TOILE", "TOIT", "TOMATE",
+  "TORTUE", "TOUR", "TRAIN", "TRÉSOR", "TRIANGLE", "TROMPETTE", "TRÔNE", "TUBE",
+  "TUNNEL", "VACHE", "VAGUE", "VAISSEAU", "VALISE", "VAMPIRE", "VASE", "VENT",
+  "VER", "VERRE", "VESTE", "VIOLON", "VIS", "VOILE", "VOLCAN", "ZÈBRE",
+];
+
+export const WORDS: Record<Language, readonly string[]> = { en: WORDS_EN, fr: WORDS_FR };

@@ -1,4 +1,4 @@
-import type { GameMode, Result } from "@clueflower/shared";
+import { type GameMode, problem, type Result } from "@clueflower/shared";
 import { DurableObject } from "cloudflare:workers";
 import { type Env, readSettings } from "../env.js";
 import { DailyBudget, SlidingWindow } from "../limits.js";
@@ -41,11 +41,11 @@ export class Guard extends DurableObject<Env> {
 
     if (mode === "solo" && !this.soloRooms.tryHit(visitor, settings.soloRoomsPerVisitorPerHour, HOUR, now)) {
       await this.save();
-      return { ok: false, error: "You have started a lot of games with Claude this hour. Take a short break and try again later." };
+      return { ok: false, error: problem("tooManySoloGames") };
     }
     if (!this.rooms.tryHit(visitor, settings.roomsPerVisitorPerHour, HOUR, now)) {
       await this.save();
-      return { ok: false, error: "Too many new gardens from your connection this hour. Try again later." };
+      return { ok: false, error: problem("tooManyRooms") };
     }
     await this.save();
     return { ok: true, value: null };

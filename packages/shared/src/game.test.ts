@@ -8,6 +8,7 @@ import {
   flowersLeftFor,
   type GameState,
   type RulesConfig,
+  problemText,
   type Seat,
   seededRng,
   totalFlowersLeft,
@@ -17,8 +18,8 @@ import {
 } from "./index.js";
 
 function newGame(rules: RulesConfig = DEFAULT_RULES, seed = 1): GameState {
-  const result = createGame(rules, WORDS, seededRng(seed));
-  if (!result.ok) throw new Error(result.error);
+  const result = createGame(rules, "en", seededRng(seed));
+  if (!result.ok) throw new Error(result.error.code);
   return result.value;
 }
 
@@ -81,8 +82,15 @@ describe("createGame", () => {
   });
 
   it("rejects a key that does not fit", () => {
-    expect(createGame({ ...DEFAULT_RULES, flowers: 20 }, WORDS, seededRng(1)).ok).toBe(false);
-    expect(createGame({ ...DEFAULT_RULES, sharedFlowers: 10 }, WORDS, seededRng(1)).ok).toBe(false);
+    expect(createGame({ ...DEFAULT_RULES, flowers: 20 }, "en", seededRng(1)).ok).toBe(false);
+    expect(createGame({ ...DEFAULT_RULES, sharedFlowers: 10 }, "en", seededRng(1)).ok).toBe(false);
+  });
+
+  it("deals words in the chosen language", () => {
+    const result = createGame(DEFAULT_RULES, "fr", seededRng(3));
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.language).toBe("fr");
+    expect(result.value.cards.every((c) => WORDS.fr.includes(c.word))).toBe(true);
   });
 });
 
@@ -125,8 +133,25 @@ describe("clues", () => {
   it("rejects words on the board and words containing them", () => {
     const state = newGame();
     const boardWord = state.cards[0]!.word;
-    expect(validateClue(state.cards, 9, { word: boardWord.toLowerCase(), count: 1 })).toMatch(/on the board/);
-    expect(validateClue(state.cards, 9, { word: `${boardWord}ish`, count: 1 })).toMatch(/too close/);
+    expect(validateClue(state.cards, 9, { word: boardWord.toLowerCase(), count: 1 })).toEqual({
+      code: "clueOnBoard",
+      params: { word: boardWord.toLowerCase() },
+    });
+    expect(validateClue(state.cards, 9, { word: `${boardWord}ish`, count: 1 })?.code).toBe("clueTooClose");
+  });
+
+  it("compares French clues without accents and accepts apostrophes", () => {
+    const cards = [{ word: "ÉTOILE", bloomed: false }];
+    expect(validateClue(cards, 9, { word: "etoile", count: 1 })?.code).toBe("clueOnBoard");
+    expect(validateClue(cards, 9, { word: "aujourd'hui", count: 1 })).toBeNull();
+    expect(validateClue(cards, 9, { word: "pétale", count: 1 })).toBeNull();
+  });
+
+  it("describes problems in either language", () => {
+    const p = validateClue([{ word: "ÉTOILE", bloomed: false }], 9, { word: "étoile", count: 1 })!;
+    expect(problemText(p, "en")).toBe('"étoile" is on the board.');
+    expect(problemText(p, "fr")).toBe("«\u00a0étoile\u00a0» est sur le plateau.");
+    expect(problemText({ code: "clueCount", params: { max: 4 } }, "fr")).toBe("Le nombre doit être entre 1 et 4.");
   });
 
   it("allows words of bloomed cards", () => {

@@ -7,6 +7,9 @@ import {
   type GameMode,
   type GameState,
   isGameOver,
+  type Language,
+  type Problem,
+  problem,
   type Result,
   type Rng,
   type RoomView,
@@ -14,7 +17,6 @@ import {
   type Seat,
   SEATS,
   viewFor,
-  WORDS,
 } from "@clueflower/shared";
 import type { AiGardener } from "./ai/types.js";
 
@@ -27,12 +29,14 @@ export interface SeatState {
 export interface RoomState {
   id: string;
   mode: GameMode;
+  /** Language of the words and clues, for every game in this room. */
+  language: Language;
   rules: RulesConfig;
   seats: Record<Seat, SeatState>;
   game: GameState | null;
   /** Increments with every new game, so a slow AI turn can tell it is stale. */
   gameNumber: number;
-  aiError: string | null;
+  aiError: Problem | null;
   /** Claude API requests made by this room so far. */
   aiCalls: number;
   lastActivity: number;
@@ -45,7 +49,7 @@ export interface RoomDeps {
   /** Called after every change: persist and broadcast. */
   onChange: () => void;
   isConnected: (playerId: string) => boolean;
-  describeError: (error: unknown) => string;
+  describeError: (error: unknown) => Problem;
   rng?: Rng;
   /** Pause between the AI Seeker's picks, so humans can follow along. */
   aiPickDelayMs?: number;
@@ -53,9 +57,9 @@ export interface RoomDeps {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function deal(rules: RulesConfig, rng: Rng): GameState {
-  const result = createGame(rules, WORDS, rng);
-  if (!result.ok) throw new Error(`Cannot deal a game: ${result.error}`);
+function deal(rules: RulesConfig, language: Language, rng: Rng): GameState {
+  const result = createGame(rules, language, rng);
+  if (!result.ok) throw new Error(`Cannot deal a game: ${JSON.stringify(result.error)}`);
   return result.value;
 }
 
@@ -77,9 +81,10 @@ export function newRoomState(
   return {
     id,
     mode: req.mode,
+    language: req.language,
     rules,
     seats,
-    game: req.mode === "solo" ? deal(rules, rng) : null,
+    game: req.mode === "solo" ? deal(rules, req.language, rng) : null,
     gameNumber: req.mode === "solo" ? 1 : 0,
     aiError: null,
     aiCalls: 0,
@@ -108,7 +113,7 @@ export class RoomLogic {
     let seat = this.seatOf(playerId);
     if (!seat) {
       const free = SEATS.find((s) => !this.state.seats[s].isAi && this.state.seats[s].playerId === null);
-      if (!free) return { ok: false, error: "This garden already has two Gardeners." };
+      if (!free) return { ok: false, error: problem("roomFull") };
       this.state.seats[free].playerId = playerId;
       seat = free;
     }
@@ -119,18 +124,18 @@ export class RoomLogic {
   }
 
   act(playerId: string, action: Action): Result<null> {
-    if (!this.state.game) return { ok: false, error: "The game has not started yet." };
+    if (!this.state.game) return { ok: false, error: problem("gameNotStarted") };
     const seat = this.seatOf(playerId);
-    if (!seat) return { ok: false, error: "You are not a Gardener in this room." };
+    if (!seat) return { ok: false, error: problem("notInRoom") };
     const result = this.apply(seat, action);
     if (result.ok) void this.runAiTurn();
     return result;
   }
 
   rematch(playerId: string): Result<null> {
-    if (!this.state.game) return { ok: false, error: "No game to replay." };
-    if (!this.seatOf(playerId)) return { ok: false, error: "You are not a Gardener in this room." };
-    if (!isGameOver(this.state.game)) return { ok: false, error: "The current game is still running." };
+    if (!this.state.game) return { ok: false, error: problem("noGameToReplay") };
+    if (!this.seatOf(playerId)) return { ok: false, error: problem("notInRoom") };
+    if (!isGameOver(this.state.game)) return { ok: false, error: problem("gameStillRunning") };
     this.startGame();
     return { ok: true, value: null };
   }
@@ -141,6 +146,7 @@ export class RoomLogic {
     return {
       roomId: this.state.id,
       mode: this.state.mode,
+      language: this.state.language,
       you: { seat: you },
       seats: SEATS.map((s) => {
         const seat = seats[s];
@@ -220,7 +226,7 @@ export class RoomLogic {
   }
 
   private startGame(): void {
-    this.state.game = deal(this.state.rules, this.rng);
+    this.state.game = deal(this.state.rules, this.state.language, this.rng);
     this.state.gameNumber += 1;
     this.state.aiError = null;
     this.touch();
@@ -229,7 +235,7 @@ export class RoomLogic {
   }
 
   private apply(seat: Seat, action: Action): Result<null> {
-    if (!this.state.game) return { ok: false, error: "The game has not started yet." };
+    if (!this.state.game) return { ok: false, error: problem("gameNotStarted") };
     const result = applyAction(this.state.game, seat, action);
     if (!result.ok) return result;
     this.state.game = result.value;

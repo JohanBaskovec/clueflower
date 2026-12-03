@@ -1,9 +1,10 @@
-import { type CardKind, type CardView, canPickFor, canPickNow, type GameView } from "@clueflower/shared";
-import { useEffect, useState } from "react";
+import { type CardKind, type CardView, canPickFor, canPickNow, type GameView, type Problem } from "@clueflower/shared";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
+import type { Messages, Name } from "../i18n/messages.js";
+import { useI18n } from "../i18n/I18nContext.js";
 
 export const KIND_ICON: Record<CardKind, string> = { flower: "🌸", weed: "🌿", amanita: "🍄" };
-const KIND_NAME: Record<CardKind, string> = { flower: "flower", weed: "weed", amanita: "Amanita" };
 
 /** Pictures for bloomed cards, given to the first cards to bloom in this order. */
 const CARD_ART = [
@@ -30,12 +31,13 @@ function artByCard(game: GameView): Map<number, string> {
 
 interface Props {
   game: GameView;
-  partner: string;
+  partner: Name;
 }
 
 export function Board({ game, partner }: Props) {
   const connection = useConnection();
-  const [error, setError] = useState<string | null>(null);
+  const { t, describe } = useI18n();
+  const [error, setError] = useState<Problem | null>(null);
   const columns = Math.ceil(Math.sqrt(game.cards.length));
   const picking = canPickNow(game);
   const art = artByCard(game);
@@ -51,37 +53,40 @@ export function Board({ game, partner }: Props) {
 
   return (
     <>
-      <div className="board" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <div
+        className="board"
+        lang={game.language}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
         {game.cards.map((card, index) => (
           <CardTile
             key={`${card.word}-${index}`}
             card={card}
             partner={partner}
+            t={t}
             art={card.bloomed ? art.get(index) : undefined}
             clickable={picking && canPickFor(card, true)}
             onPick={() => pick(index)}
           />
         ))}
       </div>
-      <p className="board-legend muted">
-        Tints show <strong>your</strong> side of the key: the cards {partner} should find from your clues.{" "}
-        <span className="legend-badge">🌿</span> bottom left: a weed on your side · bottom right: a weed on {partner}'s side.
-      </p>
-      {error && <p className="error">{error}</p>}
+      <p className="board-legend muted">{t.board.legend(partner)}</p>
+      {error && <p className="error">{describe(error)}</p>}
     </>
   );
 }
 
 interface CardTileProps {
   card: CardView;
-  partner: string;
+  partner: Name;
+  t: Messages;
   /** Picture for a bloomed card, if it has one. */
   art: string | undefined;
   clickable: boolean;
   onPick: () => void;
 }
 
-function CardTile({ card, partner, art, clickable, onPick }: CardTileProps) {
+function CardTile({ card, partner, t, art, clickable, onPick }: CardTileProps) {
   const poisoned =
     (card.pickedForYou && card.yours === "amanita") || (card.pickedForThem && card.theirs === "amanita");
   const classes = ["card", `mine-${card.yours}`];
@@ -92,10 +97,10 @@ function CardTile({ card, partner, art, clickable, onPick }: CardTileProps) {
 
   const label = [
     card.word,
-    card.bloomed ? "bloomed" : `${KIND_NAME[card.yours]} on your side`,
-    card.pickedForYou && !card.bloomed ? "picked as a weed on your side" : null,
-    card.pickedForThem && !card.bloomed ? `picked as a weed on ${partner}'s side` : null,
-    card.theirs && !card.pickedForThem ? `${KIND_NAME[card.theirs]} on ${partner}'s side` : null,
+    card.bloomed ? t.board.bloomed : t.board.onYourSide(t.kinds[card.yours]),
+    card.pickedForYou && !card.bloomed ? t.board.weedOnYourSide : null,
+    card.pickedForThem && !card.bloomed ? t.board.weedOnTheirSide(partner) : null,
+    card.theirs && !card.pickedForThem ? t.board.onTheirSide(t.kinds[card.theirs], partner) : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -112,7 +117,9 @@ function CardTile({ card, partner, art, clickable, onPick }: CardTileProps) {
       title={art ? card.word : undefined}
     >
       <span className="card-icon" aria-hidden="true">{icon}</span>
-      <span className="card-word">{card.word}</span>
+      <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
+        {card.word}
+      </span>
       {!card.bloomed && card.pickedForYou && card.yours === "weed" && (
         <span className="badge weed-you" aria-hidden="true">🌿</span>
       )}

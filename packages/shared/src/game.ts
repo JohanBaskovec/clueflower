@@ -1,3 +1,5 @@
+import type { Language } from "./language.js";
+import { type Problem, problem } from "./problems.js";
 import { keyLayout, type RulesConfig, totalFlowers, validateRules } from "./rules.js";
 import { type Rng, shuffle } from "./rng.js";
 import {
@@ -11,22 +13,22 @@ import {
   type Result,
   type Seat,
 } from "./types.js";
+import { WORDS } from "./words.js";
 
-/** Deals a new board and the two sides of the secret key. */
+/** Deals a new board in the given language, and the two sides of the secret key. */
 export function createGame(
   rules: RulesConfig,
-  wordPool: readonly string[],
+  language: Language,
   rng: Rng,
+  wordPool: readonly string[] = WORDS[language],
 ): Result<GameState> {
   const rulesError = validateRules(rules);
-  if (rulesError) return { ok: false, error: rulesError };
+  if (rulesError) return { ok: false, error: problem("internal", { detail: rulesError }) };
 
   const uniqueWords = [...new Set(wordPool.map((w) => w.trim().toUpperCase()))];
   if (uniqueWords.length < rules.cardCount) {
-    return {
-      ok: false,
-      error: `need ${rules.cardCount} words, the pool has ${uniqueWords.length}`,
-    };
+    const detail = `need ${rules.cardCount} words, the pool has ${uniqueWords.length}`;
+    return { ok: false, error: problem("internal", { detail }) };
   }
 
   const layout = keyLayout(rules);
@@ -55,6 +57,7 @@ export function createGame(
     ok: true,
     value: {
       rules: { ...rules },
+      language,
       cards,
       phase: "clue",
       day: 1,
@@ -108,29 +111,27 @@ export function normalizeWord(word: string): string {
 
 /**
  * Checks a clue against the board. `flowersLeft` is the clue giver's own
- * flowers still to find. Returns an error message, or null when the clue is
+ * flowers still to find. Returns the problem, or null when the clue is
  * legal. Shared by the server, the client form and the AI.
  */
 export function validateClue(
   cards: readonly { word: string; bloomed: boolean }[],
   flowersLeft: number,
   clue: Clue,
-): string | null {
+): Problem | null {
   const word = clue.word.trim();
-  if (!/^\p{L}[\p{L}'-]*$/u.test(word)) {
-    return "A clue is a single word (letters, hyphens and apostrophes only).";
-  }
+  if (!/^\p{L}[\p{L}'’-]*$/u.test(word)) return problem("clueNotOneWord");
   const norm = normalizeWord(word);
   for (const card of cards) {
     if (card.bloomed) continue;
     const cardNorm = normalizeWord(card.word);
-    if (cardNorm === norm) return `"${word}" is on the board.`;
+    if (cardNorm === norm) return problem("clueOnBoard", { word });
     if (cardNorm.includes(norm) || norm.includes(cardNorm)) {
-      return `"${word}" is too close to "${card.word}", which is on the board.`;
+      return problem("clueTooClose", { word, card: card.word });
     }
   }
   if (!Number.isInteger(clue.count) || clue.count < 1 || clue.count > flowersLeft) {
-    return `The number must be between 1 and ${flowersLeft}.`;
+    return problem("clueCount", { max: flowersLeft });
   }
   return null;
 }
@@ -156,12 +157,12 @@ export function applyAction(state: GameState, seat: Seat, action: Action): Resul
 }
 
 function giveClue(state: GameState, seat: Seat, clue: Clue): Result<GameState> {
-  if (state.phase !== "clue") return { ok: false, error: "It is not time for a clue." };
+  if (state.phase !== "clue") return { ok: false, error: problem("notClueTime") };
   if (state.clueGiver !== null && state.clueGiver !== seat) {
-    return { ok: false, error: "Your partner gives the clue today." };
+    return { ok: false, error: problem("partnerGivesClue") };
   }
   const flowersLeft = flowersLeftFor(state, seat);
-  if (flowersLeft === 0) return { ok: false, error: "All your flowers have bloomed already." };
+  if (flowersLeft === 0) return { ok: false, error: problem("noFlowersLeft") };
   const error = validateClue(state.cards, flowersLeft, clue);
   if (error) return { ok: false, error };
 
@@ -176,7 +177,7 @@ function giveClue(state: GameState, seat: Seat, clue: Clue): Result<GameState> {
 
 function pass(state: GameState, seat: Seat): Result<GameState> {
   if (state.phase !== "clue" || state.clueGiver !== null) {
-    return { ok: false, error: "Only the first clue of the season can be handed over." };
+    return { ok: false, error: problem("passOnlyFirst") };
   }
   state.clueGiver = partnerOf(seat);
   state.log.push({ type: "pass", day: state.day, by: seat });
@@ -186,12 +187,12 @@ function pass(state: GameState, seat: Seat): Result<GameState> {
 function guess(state: GameState, seat: Seat, index: number): Result<GameState> {
   if (state.phase === "suddenDeath") return suddenDeathPick(state, seat, index);
   const giver = state.clueGiver;
-  if (state.phase !== "guess" || giver === null) return { ok: false, error: "It is not time to pick." };
-  if (seat === giver) return { ok: false, error: "You gave this clue; your partner picks." };
+  if (state.phase !== "guess" || giver === null) return { ok: false, error: problem("notPickTime") };
+  if (seat === giver) return { ok: false, error: problem("ownClue") };
   const card = state.cards[index];
-  if (!card) return { ok: false, error: "There is no such card." };
-  if (card.bloomed) return { ok: false, error: "That flower has already bloomed." };
-  if (card.revealed[giver]) return { ok: false, error: "That card was already picked for your partner." };
+  if (!card) return { ok: false, error: problem("noSuchCard") };
+  if (card.bloomed) return { ok: false, error: problem("alreadyBloomed") };
+  if (card.revealed[giver]) return { ok: false, error: problem("alreadyPickedForPartner") };
 
   card.revealed[giver] = true;
   state.guessesMade += 1;
@@ -224,12 +225,12 @@ function guess(state: GameState, seat: Seat, index: number): Result<GameState> {
 function suddenDeathPick(state: GameState, seat: Seat, index: number): Result<GameState> {
   const side = partnerOf(seat);
   if (flowersLeftFor(state, side) === 0) {
-    return { ok: false, error: "All of your partner's flowers have bloomed; they pick the rest." };
+    return { ok: false, error: problem("partnerFlowersDone") };
   }
   const card = state.cards[index];
-  if (!card) return { ok: false, error: "There is no such card." };
-  if (card.bloomed) return { ok: false, error: "That flower has already bloomed." };
-  if (card.revealed[side]) return { ok: false, error: "That card was already picked for your partner." };
+  if (!card) return { ok: false, error: problem("noSuchCard") };
+  if (card.bloomed) return { ok: false, error: problem("alreadyBloomed") };
+  if (card.revealed[side]) return { ok: false, error: problem("alreadyPickedForPartner") };
 
   card.revealed[side] = true;
   const kind = card.key[side];
@@ -245,11 +246,11 @@ function suddenDeathPick(state: GameState, seat: Seat, index: number): Result<Ga
 
 function endGuessing(state: GameState, seat: Seat): Result<GameState> {
   if (state.phase !== "guess" || state.clueGiver === null) {
-    return { ok: false, error: "It is not time to pick." };
+    return { ok: false, error: problem("notPickTime") };
   }
-  if (seat === state.clueGiver) return { ok: false, error: "You gave this clue; your partner picks." };
+  if (seat === state.clueGiver) return { ok: false, error: problem("ownClue") };
   if (state.guessesMade === 0) {
-    return { ok: false, error: "Pick at least one card before stopping." };
+    return { ok: false, error: problem("pickFirst") };
   }
   state.log.push({ type: "endGuessing", day: state.day, by: seat });
   endDay(state);

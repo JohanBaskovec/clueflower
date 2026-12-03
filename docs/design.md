@@ -14,6 +14,7 @@ Modes:
 
 - **Solo**: one player and an AI Gardener (Claude). Both give clues and both guess.
 - **Duo**: two players online, one room link.
+- **Languages**: games in English or French (see [Languages](#languages)).
 - **Later**: picture mode (images instead of words), more players, and rule variants such as bigger boards and hit points.
 
 The mechanics follow the familiar clue-and-guess genre, but the name, theme, word list and art are all our own. We never use another game's name or assets.
@@ -117,14 +118,15 @@ clueflower/
 - A room link like `/?room=K7QF` invites the second Gardener.
 - Rooms nobody has touched for a day are deleted by a Durable Object alarm.
 - Branch previews get their own `previews` block in `wrangler.jsonc` (bindings and vars are not inherited) and always use the practice bot.
+- Rooms deal their words in the room's language; see [Languages](#languages).
 - Room rules live in a transport-free `RoomLogic` class (`packages/server/src/room.ts`) with unit tests; the Durable Object only adds storage and sockets.
 
 ## Rules engine and variants
 
 The rules are pure functions in `packages/shared`: no network, no clock, no randomness except a seeded generator passed in. That makes them easy to test and lets the client reuse them, for example to check a clue before sending it.
 
-- `createGame(rules, words, rng)` deals a board and both sides of the key.
-- `applyAction(state, seat, action)` returns the next state or an error. Seats are `"a"` and `"b"`; the engine checks that the seat may act. Actions: `giveClue`, `guess`, `endGuessing`, and `pass` (hand the first clue to the partner).
+- `createGame(rules, language, rng)` deals a board from that language's word list, plus both sides of the key.
+- `applyAction(state, seat, action)` returns the next state or a `Problem` (an error code, see [Languages](#languages)). Seats are `"a"` and `"b"`; the engine checks that the seat may act. Actions: `giveClue`, `guess`, `endGuessing`, and `pass` (hand the first clue to the partner).
 - `viewFor(state, seat)` returns what one player may see: their own side of the key, plus the partner's kinds only where a pick revealed them. Both sides are shown once the game ends.
 
 Every tunable number lives in one `RulesConfig` object:
@@ -144,6 +146,28 @@ Every tunable number lives in one `RulesConfig` object:
 | `amanitaDamage` | 1 | Health lost per Amanita |
 
 Weeds fill the rest of each side; `keyLayout(rules)` derives the full overlap table above. With the defaults, one Amanita loses the game, as in the base rules. The variants we want to try are config changes: a 36-card board with 3 hit points is `{ cardCount: 36, hitPoints: 3 }`, and capping picks at the number plus one is `{ extraGuesses: 1 }`. A variant that needs new behaviour (say, weeds that spread) adds a field and a rule in one place, covered by a test.
+
+## Languages
+
+Two separate languages:
+
+| | Chosen | Applies to | Stored |
+| --- | --- | --- | --- |
+| **Game language** | On the home page, when the room is created | The card words and the clues, for both Gardeners and every rematch in the room | `RoomState.language` and `GameState.language` |
+| **Interface language** | The EN / FR switch in the header, at any time | Everything else on one player's screen: buttons, rules, log, errors | The player's browser (`localStorage`), defaulting to the browser's language |
+
+So two friends can play a French game while one reads the interface in English. Switching the interface mid-game changes no words on the board.
+
+- **Supported**: English (`en`) and French (`fr`). `Language`, `LANGUAGES` and `LANGUAGE_NAMES` live in `packages/shared/src/language.ts`.
+- **Word lists**: `WORDS` in `packages/shared/src/words.ts` holds one list per language. The French list has 344 nouns, written in capitals with their accents (`ÉCUREUIL`, `CŒUR`); no two are the same once accents are removed.
+- **Clue checks** compare words without accents or case, so `etoile` is caught on a board with `ÉTOILE`. Clues may contain apostrophes and hyphens (`aujourd'hui`, `arc-en-ciel`).
+- **Errors travel as codes.** The server never sends display text: every refusal is a `Problem` (`{ code, params }`, in `packages/shared/src/problems.ts`), and each browser shows it in its own interface language with `problemText(problem, language)`. The same goes for AI errors shown in the room.
+- **Interface text** lives in `packages/client/src/i18n/messages.ts`, one typed `Messages` object per language, so a missing translation is a type error. Components read it through `useI18n()`. French uses *tu* for the player.
+- **The AI Gardener** keeps English instructions; for a French game the prompt adds a note that the board and clues are French and its clue must be one French word. The practice bot has its own French clue words.
+- Long words (many French ones) shrink to fit their card instead of breaking mid-word.
+- Rooms saved before languages existed load as English.
+
+Adding a language means a word list, a `problems.ts` text block, a `Messages` object and practice-bot clue words; TypeScript points at each place.
 
 ## AI Gardener
 
@@ -196,7 +220,7 @@ Phases 4 and 5 can swap order depending on what playtests ask for first.
 ## Open questions
 
 - [ ] Is 9 days right for 15 flowers? Tune after the first playtests.
-- [ ] Word list: English only at first, or French too?
+- [ ] Which language next, if any? Should the French list avoid words that are nearly the same in English?
 - [ ] Accounts and saved stats, or anonymous rooms only?
 - [ ] Are Sonnet (clues) and Haiku (guesses) good enough, and which effort levels feel best?
 - [ ] Are the default AI budgets right once real costs are known?

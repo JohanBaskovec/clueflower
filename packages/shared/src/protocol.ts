@@ -1,3 +1,5 @@
+import type { Language } from "./language.js";
+import type { Problem } from "./problems.js";
 import type { Action, Seat } from "./types.js";
 import type { GameView } from "./view.js";
 
@@ -11,7 +13,7 @@ import type { GameView } from "./view.js";
 
 export type GameMode = "solo" | "duo";
 
-export type Ack<T> = { ok: true; data: T } | { ok: false; error: string };
+export type Ack<T> = { ok: true; data: T } | { ok: false; error: Problem };
 
 export interface SeatView {
   seat: Seat;
@@ -24,15 +26,19 @@ export interface SeatView {
 export interface RoomView {
   roomId: string;
   mode: GameMode;
+  /** Language of the words and clues, chosen when the room was created. */
+  language: Language;
   you: { seat: Seat };
   seats: SeatView[];
   /** null while the room waits for its second Gardener. */
   game: GameView | null;
-  ai: { kind: "claude" | "practice"; thinking: boolean; error: string | null } | null;
+  ai: { kind: "claude" | "practice"; thinking: boolean; error: Problem | null } | null;
 }
 
 export interface CreateRoomRequest {
   mode: GameMode;
+  /** Language of the words and clues for every game in this room. */
+  language: Language;
   playerId: string;
 }
 
@@ -46,9 +52,9 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: "room"; room: RoomView }
   | { type: "ack"; id: number; ok: true }
-  | { type: "ack"; id: number; ok: false; error: string }
+  | { type: "ack"; id: number; ok: false; error: Problem }
   /** Sent just before the server closes the socket for good. */
-  | { type: "fatal"; error: string };
+  | { type: "fatal"; error: Problem };
 
 /** WebSocket close codes after which the client must not reconnect. */
 export const FATAL_CLOSE_CODES = {

@@ -1,4 +1,6 @@
 export * from "./types.js";
+export * from "./language.js";
+export * from "./problems.js";
 export * from "./rules.js";
 export * from "./rng.js";
 export * from "./game.js";

@@ -1,7 +1,9 @@
-import { type GameView, type RoomView, totalFlowers, totalFlowersLeft } from "@clueflower/shared";
+import { type GameView, LANGUAGE_NAMES, type RoomView, totalFlowers, totalFlowersLeft } from "@clueflower/shared";
+import { useI18n } from "../i18n/I18nContext.js";
 import { partnerName } from "../names.js";
 
 export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
+  const { t } = useI18n();
   const total = totalFlowers(game.rules);
   const found = total - totalFlowersLeft(game);
   const partner = room.seats.find((s) => s.seat !== room.you.seat);
@@ -9,25 +11,28 @@ export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
   return (
     <div className="status-bar">
       {game.phase === "suddenDeath" ? (
-        <strong className="sudden-death-tag">🌙 Sudden death</strong>
+        <strong className="sudden-death-tag">{t.status.suddenDeath}</strong>
       ) : (
         <span>
-          Day <strong>{Math.min(game.day, game.rules.days)}</strong> of {game.rules.days}
+          {t.status.day} <strong>{Math.min(game.day, game.rules.days)}</strong> {t.status.of} {game.rules.days}
         </span>
       )}
       <span>
-        🌸 <strong>{found}</strong> / {total} bloomed
+        🌸 <strong>{found}</strong> / {total} {t.status.bloomed}
       </span>
-      <span className="muted">Your side: {game.yourFlowersLeft} left</span>
+      <span className="muted">{t.status.yourSideLeft(game.yourFlowersLeft)}</span>
       {game.rules.hitPoints > 1 && (
-        <span aria-label={`${game.hitPoints} hit points`}>
+        <span aria-label={t.status.hitPoints(game.hitPoints)}>
           {"❤️".repeat(game.hitPoints)}
           <span className="muted">{"🤍".repeat(game.rules.hitPoints - game.hitPoints)}</span>
         </span>
       )}
       <span className="muted">
-        With {partnerName(room).name}
-        {partner && !partner.connected && " (away)"}
+        {t.status.with(partnerName(room, t))}
+        {partner && !partner.connected && t.status.away}
+      </span>
+      <span className="muted" lang={game.language}>
+        {t.status.words(LANGUAGE_NAMES[game.language])}
       </span>
     </div>
   );

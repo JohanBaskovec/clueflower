@@ -24,7 +24,10 @@ body { margin: 0; background: var(--bg); }
 button, input, select { font: inherit; }
 
 .app { max-width: 960px; margin: 0 auto; padding: 0 16px 48px; }
-.app-header { padding: 16px 0; }
+.app-header { padding: 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.language-switch { display: flex; gap: 4px; }
+.language-switch button { padding: 4px 10px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.language-switch button[aria-pressed="true"] { background: var(--flower-tint); border-color: var(--leaf); color: var(--leaf-dark); }
 .logo {
   background: none; border: none; padding: 0; cursor: pointer;
   font-size: 1.5rem; font-weight: 800; color: var(--leaf-dark);
@@ -55,6 +58,19 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .banner.warning { background: #fff4d6; border: 1px solid #ecd58f; }
 
 /* Home */
+.choice-picker {
+  border: none; padding: 0; margin: 20px 0 0;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.choice-picker legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.choice-picker label {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 8px 16px; cursor: pointer;
+}
+.choice-picker label.selected { background: var(--flower-tint); border-color: var(--leaf); font-weight: 700; }
+.choice-picker label:has(input:focus-visible) { outline: 2px solid var(--leaf); outline-offset: 2px; }
+.choice-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.choice-picker .hint { flex-basis: 100%; margin: 4px 0 0; font-size: 0.9rem; }
 .mode-buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
 .how-to { margin-top: 32px; max-width: 60ch; }
 .how-to summary { cursor: pointer; font-weight: 700; }
@@ -78,10 +94,15 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
   font-size: clamp(0.6rem, 1.6vw, 0.95rem);
+  container-type: inline-size;
   transition: background 0.35s, border-color 0.35s, color 0.35s, transform 0.15s;
 }
 .card:disabled { opacity: 1; cursor: default; }
-.card-word { overflow-wrap: anywhere; text-align: center; line-height: 1.1; }
+/* Long words (French has many) shrink to fit the card instead of breaking mid-word. */
+.card-word {
+  overflow-wrap: anywhere; text-align: center; line-height: 1.1;
+  font-size: min(1em, calc(118cqi / var(--letters, 1)));
+}
 .card-icon { font-size: 1.1em; line-height: 1; }
 .card.clickable:hover { transform: translateY(-2px); border-color: var(--leaf); }
 
@@ -93,7 +114,7 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 
 .card.bloomed, .card.poisoned { animation: bloom 0.45s ease-out; box-shadow: none; }
 .card.bloomed .card-icon, .card.poisoned .card-icon { opacity: 1; font-size: 1.8em; }
-.card.bloomed .card-word, .card.poisoned .card-word { font-size: 0.8em; }
+.card.bloomed .card-word, .card.poisoned .card-word { font-size: min(0.8em, calc(118cqi / var(--letters, 1))); }
 .card.bloomed { background: var(--flower); border-color: var(--flower); color: white; }
 .card.poisoned { background: var(--amanita); border-color: var(--amanita-red); color: white; }
 

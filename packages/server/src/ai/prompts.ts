@@ -18,6 +18,14 @@ Your human partner sees your clue and its number, not your reasoning, so pick cl
 
 const list = (words: string[]) => (words.length ? words.join(", ") : "(none)");
 
+/** The game's language. Instructions stay in English; words and clues follow the game. */
+function languageNote(view: GameView, role: "clue" | "pick"): string {
+  if (view.language === "en") return "";
+  return role === "clue"
+    ? "\nThis game is played in French: the board words are French, and your clue must be one French word (accents are fine), chosen for a French speaker.\n"
+    : "\nThis game is played in French: the board words and your partner's clues are French. Copy the words exactly as written on the board.\n";
+}
+
 function status(view: GameView): string {
   const lines = [
     `Day ${view.day} of ${view.rules.days}. Flowers still to find, both sides together: ${totalFlowersLeft(view)}. Flowers left on your side: ${view.yourFlowersLeft}.`,
@@ -67,7 +75,7 @@ export function clueGiverPrompt(view: GameView): string {
   const bloomed = view.cards.filter((c) => c.bloomed).map((c) => c.word);
   const pickedWeeds = view.cards.filter((c) => !c.bloomed && c.pickedForYou).map((c) => c.word);
   return `You give today's clue. Your partner picks cards, judged by your side of the key.
-
+${languageNote(view, "clue")}
 ${status(view)}
 
 Your side of the key, cards still in play:
@@ -100,7 +108,7 @@ export function seekerPrompt(view: GameView): string {
   const limit =
     view.guessesLeft === null ? "There is no limit on picks." : `You may pick up to ${view.guessesLeft} cards today.`;
   return `Your partner gave today's clue. You pick cards, judged by your partner's side of the key, which you cannot see.
-
+${languageNote(view, "pick")}
 ${status(view)}
 
 ${overlap(view.rules)}
@@ -122,7 +130,7 @@ function suddenDeathPrompt(view: GameView): string {
   const ruledOut = view.cards.filter((c) => !c.bloomed && c.pickedForThem).map((c) => c.word);
   const n = view.partnerFlowersLeft;
   return `Sudden death. The days are over: no more clues. Your partner still has ${n} flower${n === 1 ? "" : "s"} on their side that you must find, and they are picking yours at the same time. Any weed or Amanita you pick loses the game at once.
-
+${languageNote(view, "pick")}
 ${status(view)}
 
 ${overlap(view.rules)}

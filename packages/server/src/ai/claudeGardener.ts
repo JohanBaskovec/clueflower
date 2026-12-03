@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { type Clue, type GameView, normalizeWord, validateClue } from "@clueflower/shared";
+import { type Clue, type GameView, normalizeWord, problemText, validateClue } from "@clueflower/shared";
 import { z } from "zod";
 import type { ModelChoice } from "../env.js";
 import { clueGiverPrompt, SYSTEM_PROMPT, seekerPrompt } from "./prompts.js";
@@ -92,7 +92,10 @@ export function createClaudeGardener(options: ClaudeGardenerOptions): AiGardener
         }
         messages.push(
           { role: "assistant", content },
-          { role: "user", content: `That clue is not allowed: ${error} Give a different clue.` },
+          {
+            role: "user",
+            content: `That clue is not allowed: ${problemText(error, "en")} Give a different clue.`,
+          },
         );
       }
       throw new Error("Claude could not find a legal clue.");

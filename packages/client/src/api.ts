@@ -1,4 +1,4 @@
-import type { CreateRoomRequest, CreateRoomResponse } from "@clueflower/shared";
+import { type CreateRoomRequest, type CreateRoomResponse, problem } from "@clueflower/shared";
 
 export async function createRoom(req: CreateRoomRequest): Promise<CreateRoomResponse> {
   try {
@@ -9,6 +9,6 @@ export async function createRoom(req: CreateRoomRequest): Promise<CreateRoomResp
     });
     return (await res.json()) as CreateRoomResponse;
   } catch {
-    return { ok: false, error: "The garden server is not answering. Is it running?" };
+    return { ok: false, error: problem("serverDown") };
   }
 }

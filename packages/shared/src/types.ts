@@ -1,3 +1,5 @@
+import type { Language } from "./language.js";
+import type { Problem } from "./problems.js";
 import type { RulesConfig } from "./rules.js";
 
 export type CardKind = "flower" | "weed" | "amanita";
@@ -51,6 +53,8 @@ export type GameEvent =
 
 export interface GameState {
   rules: RulesConfig;
+  /** Language of the words on the board and of the clues. */
+  language: Language;
   cards: Card[];
   phase: Phase;
   /** Current day (turn), starting at 1. */
@@ -78,4 +82,4 @@ export type Action =
   /** Day 1 only: let the partner give the first clue. */
   | { type: "pass" };
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T> = { ok: true; value: T } | { ok: false; error: Problem };
