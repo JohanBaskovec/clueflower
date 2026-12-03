@@ -42,7 +42,6 @@ export interface Messages {
     noNickname: string;
     setup: string;
     words: string;
-    wordsHint: string;
     wordsChosen: (language: string) => string;
     nickname: string;
     nicknamePlaceholder: string;
@@ -59,16 +58,14 @@ export interface Messages {
   status: {
     day: string;
     of: string;
-    bloomed: string;
+    found: string;
     yourSideLeft: (n: number) => string;
     with: (partner: Name) => string;
     away: string;
     suddenDeath: string;
     hitPoints: (n: number) => string;
-    words: (language: string) => string;
   };
   board: {
-    legend: (partner: Name) => string;
     bloomed: string;
     onYourSide: (kind: string) => string;
     weedOnYourSide: string;
@@ -84,7 +81,6 @@ export interface Messages {
     placeholder: string;
     for: string;
     give: string;
-    tapFlowers: string;
     targets: (words: string, n: number) => string;
   };
   turn: {
@@ -92,27 +88,20 @@ export interface Messages {
     lostAmanita: string;
     lostSuddenDeath: string;
     lostOutOfDays: string;
-    bothSidesShown: (partner: Name) => string;
     playAgain: string;
     suddenDeathTitle: string;
-    suddenDeathRules: string;
-    suddenDeathStakes: string;
     findPartnerFlowers: (n: number, partner: Name) => string;
     foundAllPartnerFlowers: (partner: Name) => string;
     partnerMustFind: (n: number, partner: Name) => string;
     allYoursBloomed: string;
     choosing: (partner: Name) => string;
     firstClueTitle: string;
-    clueHint: string;
     or: string;
     letStart: (partner: Name) => string;
     yourClueTitle: string;
     partnerDone: (partner: Name) => string;
-    pickOn: (partner: Name) => string;
-    keepGoing: string;
     picksLeft: (n: number) => string;
     stop: string;
-    tapToMark: string;
     thinking: (partner: Name) => string;
     picking: (partner: Name, word: string, count: number) => string;
   };
@@ -180,7 +169,6 @@ const en: Messages = {
     noNickname: "choosing a nickname…",
     setup: "Game setup",
     words: "Words",
-    wordsHint: "The language of the cards and clues.",
     wordsChosen: (language) => `Words: ${language}`,
     nickname: "Your nickname",
     nicknamePlaceholder: "e.g. Rosa",
@@ -197,17 +185,14 @@ const en: Messages = {
   status: {
     day: "Day",
     of: "of",
-    bloomed: "bloomed",
+    found: "found",
     yourSideLeft: (n) => `Your side: ${n} left`,
     with: (p) => `With ${p.name}`,
     away: " (away)",
     suddenDeath: "🌙 Sudden death",
     hitPoints: (n) => `${n} hit ${plural(n, "point", "points")}`,
-    words: (language) => `Words: ${language}`,
   },
   board: {
-    legend: (p) =>
-      `Colours show your side of the key: green for the flowers ${p.name} should find from your clues, light brown for weeds, black for Amanitas. A brown dot bottom left: picked as a weed on your side · bottom right: on ${p.of} side.`,
     bloomed: "bloomed",
     onYourSide: (kind) => `${kind} on your side`,
     weedOnYourSide: "picked as a weed on your side",
@@ -223,7 +208,6 @@ const en: Messages = {
     placeholder: "one word",
     for: "For",
     give: "Give clue",
-    tapFlowers: "Tap the green cards (your flowers) that your clue is for.",
     targets: (words, n) => `${words} (${n})`,
   },
   turn: {
@@ -231,28 +215,20 @@ const en: Messages = {
     lostAmanita: "An Amanita poisoned the garden. 🍄",
     lostSuddenDeath: "A weed choked the garden in sudden death. 🌿",
     lostOutOfDays: "The season ended before every flower bloomed.",
-    bothSidesShown: (p) => `Both sides of the key are now shown: the dot in the top right corner is ${p.of} side.`,
     playAgain: "Play again",
     suddenDeathTitle: "🌙 Sudden death",
-    suddenDeathRules:
-      "The days are over and no more clues can be given. Each of you picks the flowers you think are on the other's side.",
-    suddenDeathStakes: "Any weed or Amanita loses the game.",
     findPartnerFlowers: (n, p) => `Find ${p.of} last ${n} ${plural(n, "flower", "flowers")}.`,
     foundAllPartnerFlowers: (p) => `You've found all of ${p.of} flowers.`,
     partnerMustFind: (n, p) => `${p.Name} must find your last ${n}.`,
     allYoursBloomed: "All of your flowers have bloomed.",
     choosing: (p) => `${p.Name} is choosing…`,
     firstClueTitle: "Who has a good clue?",
-    clueHint: "Link as many of your green flowers as you safely can, and stay far from your black Amanitas.",
     or: "or",
     letStart: (p) => `Let ${p.name} start`,
     yourClueTitle: "Your clue",
     partnerDone: (p) => `All of ${p.of} flowers have bloomed, so you give every clue from now on.`,
-    pickOn: (p) => `Pick the cards you think are 🌸 flowers on ${p.of} side.`,
-    keepGoing: "Keep going while you find flowers; a weed ends the day.",
     picksLeft: (n) => `You may pick ${n} more today.`,
     stop: "Stop for today",
-    tapToMark: "Tap a card to mark it ✓ as a maybe, then press 👆 on it to pick it.",
     thinking: (p) => `${p.Name} is thinking of a clue…`,
     picking: (p, word, count) => `${p.Name} is picking cards for “${word}” ${count}…`,
   },
@@ -260,13 +236,13 @@ const en: Messages = {
     title: "Garden journal",
     day: "Day",
     clue: (by, clue, targets) => `${by.Name}: ${clue}${targets ? ` for ${targets}` : ""}`,
-    bloomed: (word) => `🌸 ${word} bloomed`,
-    weed: (word, side) => `🌿 ${word} was a weed on ${side.of} side`,
+    bloomed: (word) => `${word} was correct`,
+    weed: (word, side) => `${word} was a weed on ${side.of} side`,
     amanita: (word, side) => `🍄 ${word} was an Amanita on ${side.of} side!`,
     stopped: (by) => `${by.Name} stopped for the day`,
     passed: (by, to) => `${by.Name} let ${to.name} give the first clue`,
     suddenDeath: "🌙 Sudden death: no more clues, any miss loses",
-    won: "🌼 Every flower bloomed",
+    won: "Every flower was found",
     lostAmanita: "The garden was poisoned",
     lostSuddenDeath: "A weed in sudden death",
     lostOutOfDays: "The season ended",
@@ -315,7 +291,6 @@ const fr: Messages = {
     noNickname: "choisit un pseudo…",
     setup: "Réglages de la partie",
     words: "Mots",
-    wordsHint: "La langue des cartes et des indices.",
     wordsChosen: (language) => `Mots${nb}: ${language.toLowerCase()}`,
     nickname: "Ton pseudo",
     nicknamePlaceholder: "ex. Rosa",
@@ -332,17 +307,14 @@ const fr: Messages = {
   status: {
     day: "Jour",
     of: "sur",
-    bloomed: "écloses",
+    found: "trouvées",
     yourSideLeft: (n) => `Ton côté${nb}: ${n} ${plural(n, "restante", "restantes")}`,
     with: (p) => `Avec ${p.name}`,
     away: " (absent)",
     suddenDeath: "🌙 Mort subite",
     hitPoints: (n) => `${n} ${plural(n, "point de vie", "points de vie")}`,
-    words: (language) => `Mots${nb}: ${language.toLowerCase()}`,
   },
   board: {
-    legend: (p) =>
-      `Les couleurs montrent ton côté de la clé${nb}: en vert les fleurs que ${p.name} doit trouver grâce à tes indices, en brun clair les mauvaises herbes, en noir les amanites. Point brun en bas à gauche${nb}: choisie comme mauvaise herbe de ton côté · en bas à droite${nb}: du côté ${p.of}.`,
     bloomed: "éclose",
     onYourSide: (kind) => `${kind} de ton côté`,
     weedOnYourSide: "choisie comme mauvaise herbe de ton côté",
@@ -358,7 +330,6 @@ const fr: Messages = {
     placeholder: "un mot",
     for: "Pour",
     give: "Donner l'indice",
-    tapFlowers: "Touche les cartes vertes (tes fleurs) que ton indice désigne.",
     targets: (words, n) => `${words} (${n})`,
   },
   turn: {
@@ -366,13 +337,8 @@ const fr: Messages = {
     lostAmanita: "Une amanite a empoisonné le jardin. 🍄",
     lostSuddenDeath: "Une mauvaise herbe a étouffé le jardin pendant la mort subite. 🌿",
     lostOutOfDays: "La saison s'est terminée avant que toutes les fleurs aient éclos.",
-    bothSidesShown: (p) =>
-      `Les deux côtés de la clé sont maintenant visibles${nb}: le point en haut à droite montre le côté ${p.of}.`,
     playAgain: "Rejouer",
     suddenDeathTitle: "🌙 Mort subite",
-    suddenDeathRules:
-      "Les jours sont écoulés et plus aucun indice ne peut être donné. Chacun choisit les fleurs qu'il pense être du côté de l'autre.",
-    suddenDeathStakes: "La moindre mauvaise herbe ou amanite fait perdre la partie.",
     findPartnerFlowers: (n, p) =>
       n === 1 ? `Trouve la dernière fleur ${p.of}.` : `Trouve les ${n} dernières fleurs ${p.of}.`,
     foundAllPartnerFlowers: (p) => `Tu as trouvé toutes les fleurs ${p.of}.`,
@@ -381,16 +347,12 @@ const fr: Messages = {
     allYoursBloomed: "Toutes tes fleurs ont éclos.",
     choosing: (p) => `${p.Name} choisit…`,
     firstClueTitle: `Qui a un bon indice${nb}?`,
-    clueHint: "Relie autant de tes fleurs vertes que possible sans risque, et reste loin de tes amanites noires.",
     or: "ou",
     letStart: (p) => `Laisser ${p.name} commencer`,
     yourClueTitle: "Ton indice",
     partnerDone: (p) => `Toutes les fleurs ${p.of} ont éclos, donc tu donnes tous les indices à partir de maintenant.`,
-    pickOn: (p) => `Choisis les cartes qui sont selon toi des 🌸 fleurs du côté ${p.of}.`,
-    keepGoing: `Continue tant que tu trouves des fleurs${nb}; une mauvaise herbe termine la journée.`,
     picksLeft: (n) => `Tu peux encore choisir ${n} ${plural(n, "carte", "cartes")} aujourd'hui.`,
     stop: "S'arrêter pour aujourd'hui",
-    tapToMark: "Touche une carte pour la marquer ✓ comme possible, puis appuie sur 👆 pour la choisir.",
     thinking: (p) => `${p.Name} réfléchit à un indice…`,
     picking: (p, word, count) => `${p.Name} choisit des cartes pour «${nb}${word}${nb}» ${count}…`,
   },
@@ -398,13 +360,13 @@ const fr: Messages = {
     title: "Journal du jardin",
     day: "Jour",
     clue: (by, clue, targets) => `${by.Name}${nb}: ${clue}${targets ? ` pour ${targets}` : ""}`,
-    bloomed: (word) => `🌸 ${word} a éclos`,
-    weed: (word, side) => `🌿 ${word} était une mauvaise herbe du côté ${side.of}`,
+    bloomed: (word) => `${word} était correct`,
+    weed: (word, side) => `${word} était une mauvaise herbe du côté ${side.of}`,
     amanita: (word, side) => `🍄 ${word} était une amanite du côté ${side.of}${nb}!`,
     stopped: (by) => `${by.Name} a mis fin à la journée`,
     passed: (by, to) => `${by.Name} a laissé ${to.name} donner le premier indice`,
     suddenDeath: `🌙 Mort subite${nb}: plus d'indices, la moindre erreur fait perdre`,
-    won: "🌼 Toutes les fleurs ont éclos",
+    won: "Toutes les fleurs ont été trouvées",
     lostAmanita: "Le jardin a été empoisonné",
     lostSuddenDeath: "Une mauvaise herbe pendant la mort subite",
     lostOutOfDays: "La saison est terminée",

@@ -1,4 +1,4 @@
-import { type GameView, LANGUAGE_NAMES, type RoomView, totalFlowers, totalFlowersLeft } from "@clueflower/shared";
+import { type GameView, type RoomView, totalFlowers, totalFlowersLeft } from "@clueflower/shared";
 import { useI18n } from "../i18n/I18nContext.js";
 import { partnerName } from "../names.js";
 
@@ -18,7 +18,7 @@ export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
         </span>
       )}
       <span>
-        🌸 <strong>{found}</strong> / {total} {t.status.bloomed}
+        <strong>{found}</strong> / {total} {t.status.found}
       </span>
       <span className="muted">{t.status.yourSideLeft(game.yourFlowersLeft)}</span>
       {game.rules.hitPoints > 1 && (
@@ -30,9 +30,6 @@ export function StatusBar({ room, game }: { room: RoomView; game: GameView }) {
       <span className="muted">
         {t.status.with(partnerName(room, t))}
         {partner && !partner.connected && t.status.away}
-      </span>
-      <span className="muted" lang={game.language}>
-        {t.status.words(LANGUAGE_NAMES[game.language])}
       </span>
     </div>
   );

@@ -159,7 +159,6 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
 .dot.kind-flower { background: var(--card-flower); }
 .dot.kind-weed { background: var(--card-weed); }
 .dot.kind-amanita { background: var(--card-amanita); }
-.board-legend { font-size: 0.85rem; margin: 8px 0 0; }
 
 /* A card and, when marked while picking, its pick button. */
 .card-cell { position: relative; display: grid; min-width: 0; }

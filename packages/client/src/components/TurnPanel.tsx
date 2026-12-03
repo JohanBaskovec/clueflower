@@ -26,7 +26,6 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
     return (
       <div className={`panel turn ${game.phase}`}>
         <h2>{message}</h2>
-        <p className="muted">{t.turn.bothSidesShown(partner)}</p>
         <button type="button" className="primary" onClick={async () => setError(await connection.toLobby())}>
           {t.turn.playAgain}
         </button>
@@ -44,15 +43,11 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
         {aiNote}
         <h2>{t.turn.suddenDeathTitle}</h2>
         <p>
-          {t.turn.suddenDeathRules} <strong>{t.turn.suddenDeathStakes}</strong>
-        </p>
-        <p>
           {game.partnerFlowersLeft > 0
             ? t.turn.findPartnerFlowers(game.partnerFlowersLeft, partner)
             : t.turn.foundAllPartnerFlowers(partner)}{" "}
           {game.yourFlowersLeft > 0 ? t.turn.partnerMustFind(game.yourFlowersLeft, partner) : t.turn.allYoursBloomed}
         </p>
-        {game.partnerFlowersLeft > 0 && <p className="muted">{t.turn.tapToMark}</p>}
         {room.ai?.thinking && (
           <p className="muted">
             <span className="pulse" aria-hidden="true">🌱</span> {t.turn.choosing(partner)}
@@ -68,7 +63,6 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
       <div className="panel turn">
         {aiNote}
         <h2>{t.turn.firstClueTitle}</h2>
-        <p className="muted">{t.turn.clueHint}</p>
         <ClueForm game={game} targets={targets} />
         <p className="or">
           {t.turn.or}{" "}
@@ -86,10 +80,7 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
       <div className="panel turn">
         {aiNote}
         <h2>{t.turn.yourClueTitle}</h2>
-        <p className="muted">
-          {t.turn.clueHint}
-          {game.partnerDone && ` ${t.turn.partnerDone(partner)}`}
-        </p>
+        {game.partnerDone && <p className="muted">{t.turn.partnerDone(partner)}</p>}
         <ClueForm game={game} targets={targets} />
         {errorNote}
       </div>
@@ -106,11 +97,7 @@ export function TurnPanel({ room, game, targets }: { room: RoomView; game: GameV
           </span>{" "}
           <span className="clue-count">{game.clue.count}</span>
         </h2>
-        <p>
-          {t.turn.pickOn(partner)}{" "}
-          {game.guessesLeft === null ? t.turn.keepGoing : t.turn.picksLeft(game.guessesLeft)}
-        </p>
-        <p className="muted">{t.turn.tapToMark}</p>
+        {game.guessesLeft !== null && <p>{t.turn.picksLeft(game.guessesLeft)}</p>}
         <button type="button" disabled={game.guessesMade === 0} onClick={() => send({ type: "endGuessing" })}>
           {t.turn.stop}
         </button>

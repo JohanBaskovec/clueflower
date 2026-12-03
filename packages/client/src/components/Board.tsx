@@ -102,7 +102,6 @@ export function Board({ game, partner, mode, marked, onToggle }: Props) {
           );
         })}
       </div>
-      <p className="board-legend muted">{t.board.legend(partner)}</p>
       {error && <p className="error">{describe(error)}</p>}
     </>
   );

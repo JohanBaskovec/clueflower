@@ -113,7 +113,6 @@ export function Lobby({ room }: { room: RoomView }) {
               {LANGUAGE_NAMES[l]}
             </label>
           ))}
-          <p className="muted hint">{t.lobby.wordsHint}</p>
         </fieldset>
       ) : (
         <p lang={room.language}>{t.lobby.wordsChosen(LANGUAGE_NAMES[room.language])}</p>
