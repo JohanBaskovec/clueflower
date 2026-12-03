@@ -147,19 +147,33 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   padding: 0; overflow: hidden;
 }
 .card.with-art .card-word { display: none; }
-/* Weeds and Amanitas found stay in play for the other side: their word stays on the picture. */
+/* A weed picked on one side: half the picture (left: your side, right: your partner's), word on top.
+   Picked on both sides, nobody can pick it: the whole picture covers the word. */
+.weed-half {
+  position: absolute; inset: 0; border-radius: inherit;
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+}
+.weed-half.left { clip-path: inset(0 50% 0 0); }
+.weed-half.right { clip-path: inset(0 0 0 50%); }
+.board .card.weed-art { overflow: hidden; }
+.board .card.weed-art .card-word {
+  position: relative; color: var(--ink); background: rgba(255, 253, 246, 0.92);
+  border-radius: 6px; padding: 2px 6px; max-width: calc(100% - 8px);
+}
+.board .card.weed-art.out-of-play .card-word { display: none; }
+.card .tick, .card .clue-tag, .card .dot { z-index: 1; }
+
+/* An Amanita picked keeps its word on the picture (it stays in play with hit points). */
 .board .card.with-art.show-word .card-word {
   display: block; color: var(--ink); background: rgba(255, 253, 246, 0.92);
   border-radius: 6px; padding: 2px 6px; max-width: calc(100% - 8px);
 }
 
-/* Dots: weeds already picked (bottom left: your side, bottom right: your partner's), and your partner's side at the end (top right). */
+/* Dot top right at the end of the game: your partner's side. */
 .dot {
   position: absolute; width: 12px; height: 12px; border-radius: 50%;
   border: 2px solid white; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
-.dot.weed-you { left: 4px; bottom: 4px; background: var(--weed); }
-.dot.weed-them { right: 4px; bottom: 4px; background: var(--weed); }
 .dot.theirs { top: 4px; right: 4px; }
 .dot.kind-flower { background: var(--card-flower); }
 .dot.kind-weed { background: var(--card-weed); }
@@ -237,8 +251,6 @@ button.primary:hover:not(:disabled) { background: var(--leaf-dark); }
   .board { gap: 4px; }
   .card { border-radius: 6px; padding: 2px; }
   .dot { width: 9px; height: 9px; border-width: 1px; }
-  .dot.weed-you { left: 2px; bottom: 2px; }
-  .dot.weed-them { right: 2px; bottom: 2px; }
   .dot.theirs { top: 2px; right: 2px; }
   .tick { top: 1px; left: 1px; font-size: 0.7em; padding: 0 3px; }
   .pick-button { width: 30px; height: 30px; top: -6px; right: -6px; font-size: 0.95rem; }

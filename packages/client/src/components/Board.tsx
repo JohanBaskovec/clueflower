@@ -29,15 +29,18 @@ const FLOWER_ART = [
 const WEED_ART = ["weeds-1", "weeds-2", "weeds-3", "weeds-4"].map(picture);
 const AMANITA_ART = picture("poison-bed");
 
-interface CardArt {
-  src: string;
+type CardArt =
   /**
-   * Weeds and Amanitas stay in play for the other side of the key, so their
-   * word stays readable on the picture. Found flowers are out of play: the
-   * picture covers the word.
+   * The whole card. Found flowers are out of play, so the picture covers the
+   * word; an Amanita keeps its word readable on top.
    */
-  showWord: boolean;
-}
+  | { kind: "full"; src: string; showWord: boolean }
+  /**
+   * A weed stays in play for the other side of the key, so it is drawn by
+   * halves: the left half once picked as a weed on your side, the right half
+   * on your partner's. Both halves mean nobody can pick it any more.
+   */
+  | { kind: "weed"; src: string };
 
 /** Card index → picture, following the order in which cards were revealed. */
 function artByCard(game: GameView): Map<number, CardArt> {
@@ -49,12 +52,12 @@ function artByCard(game: GameView): Map<number, CardArt> {
     const current = art.get(event.index);
     if (event.kind === "flower") {
       const src = FLOWER_ART[flowers++];
-      if (src) art.set(event.index, { src, showWord: false });
+      if (src) art.set(event.index, { kind: "full", src, showWord: false });
       else art.delete(event.index);
     } else if (event.kind === "amanita") {
-      art.set(event.index, { src: AMANITA_ART, showWord: true });
+      art.set(event.index, { kind: "full", src: AMANITA_ART, showWord: true });
     } else if (!current) {
-      art.set(event.index, { src: WEED_ART[weeds++ % WEED_ART.length] as string, showWord: true });
+      art.set(event.index, { kind: "weed", src: WEED_ART[weeds++ % WEED_ART.length] as string });
     }
   }
   return art;
@@ -172,8 +175,16 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
   else if (poisoned) classes.push("poisoned");
   if (clickable) classes.push("clickable");
   if (marked) classes.push("marked");
-  if (art) classes.push("with-art");
-  if (art?.showWord) classes.push("show-word");
+  const full = art?.kind === "full" ? art : null;
+  if (full) classes.push("with-art");
+  if (full?.showWord) classes.push("show-word");
+  // Weed halves: left for your side, right for your partner's, whole card for both.
+  const weedYou = !card.bloomed && card.pickedForYou && card.yours === "weed";
+  const weedThem = !card.bloomed && card.pickedForThem && card.theirs === "weed";
+  const weedHalf =
+    art?.kind === "weed" && (weedYou || weedThem) ? (weedYou && weedThem ? "both" : weedYou ? "left" : "right") : null;
+  if (weedHalf) classes.push("weed-art");
+  if (weedHalf === "both") classes.push("out-of-play");
 
   const label = [
     card.word,
@@ -196,9 +207,12 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
         onClick={onTap}
         aria-label={label}
         aria-pressed={clickable ? marked : undefined}
-        style={art ? { backgroundImage: `url(${art.src})` } : undefined}
-        title={art && !art.showWord ? card.word : undefined}
+        style={full ? { backgroundImage: `url(${full.src})` } : undefined}
+        title={(full && !full.showWord) || weedHalf === "both" ? card.word : undefined}
       >
+        {weedHalf && art && (
+          <span className={`weed-half ${weedHalf}`} style={{ backgroundImage: `url(${art.src})` }} aria-hidden="true" />
+        )}
         <span className="card-word" style={{ "--letters": [...card.word].length } as CSSProperties}>
           {card.word}
         </span>
@@ -206,11 +220,7 @@ function CardTile({ card, partner, t, art, clues, mode, clickable, marked, onTap
         {clues.length > 0 && (
           <span className="clue-tag" aria-hidden="true">{clues.join(" · ")}</span>
         )}
-        {/* Small dots: weeds already picked (bottom left: your side, bottom right: your partner's), and your partner's side once the game is over (top right). */}
-        {!card.bloomed && card.pickedForYou && card.yours === "weed" && <span className="dot weed-you" aria-hidden="true" />}
-        {!card.bloomed && card.pickedForThem && card.theirs === "weed" && (
-          <span className="dot weed-them" aria-hidden="true" />
-        )}
+        {/* Once the game is over: a dot top right in the colour of your partner's side. */}
         {!card.bloomed && card.theirs && !card.pickedForThem && (
           <span className={`dot theirs kind-${card.theirs}`} aria-hidden="true" />
         )}
