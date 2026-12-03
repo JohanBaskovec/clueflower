@@ -14,6 +14,7 @@ export type ProblemCode =
   | "clueTooClose"
   | "clueCount"
   | "clueNoTargets"
+  | "clueEmpty"
   | "clueTarget"
   // Turns
   | "notClueTime"
@@ -78,6 +79,7 @@ const TEXTS: Record<Language, Texts> = {
     clueTooClose: '"{word}" is too close to "{card}", which is on the board.',
     clueCount: "The number must be between 1 and {max}.",
     clueNoTargets: "Tap the flowers on the board that your clue is for.",
+    clueEmpty: "Type a clue first.",
     clueTarget: "A clue can only point to your own flowers that have not bloomed.",
     notClueTime: "It is not time for a clue.",
     partnerGivesClue: "Your partner gives the clue today.",
@@ -128,6 +130,7 @@ const TEXTS: Record<Language, Texts> = {
     clueTooClose: "« {word} » est trop proche de « {card} », qui est sur le plateau.",
     clueCount: "Le nombre doit être entre 1 et {max}.",
     clueNoTargets: "Touche les fleurs du plateau que ton indice désigne.",
+    clueEmpty: "Tape d'abord un indice.",
     clueTarget: "Un indice ne peut désigner que tes propres fleurs qui n'ont pas encore éclos.",
     notClueTime: "Ce n'est pas le moment de donner un indice.",
     partnerGivesClue: "C'est ton partenaire qui donne l'indice aujourd'hui.",

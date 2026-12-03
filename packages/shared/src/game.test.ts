@@ -393,3 +393,24 @@ describe("clue targets", () => {
     expect(clueEvent("b")).toHaveProperty("targets");
   });
 });
+
+describe("player clues", () => {
+  it("trusts the players' words: board words, close words and phrases are accepted", () => {
+    const state = newGame();
+    const flower = state.cards.findIndex((c) => c.key.a === "flower");
+    const boardWord = state.cards[0]!.word;
+    for (const word of [boardWord.toLowerCase(), `${boardWord}ish`, "porte-avion", "two words"]) {
+      const result = applyAction(state, "a", { type: "giveClue", word, targets: [flower] });
+      expect(result.ok, word).toBe(true);
+    }
+  });
+
+  it("refuses only an empty clue", () => {
+    const state = newGame();
+    const flower = state.cards.findIndex((c) => c.key.a === "flower");
+    expect(applyAction(state, "a", { type: "giveClue", word: "   ", targets: [flower] })).toEqual({
+      ok: false,
+      error: { code: "clueEmpty" },
+    });
+  });
+});

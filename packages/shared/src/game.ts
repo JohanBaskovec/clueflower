@@ -112,7 +112,8 @@ export function normalizeWord(word: string): string {
 /**
  * Checks a clue against the board. `flowersLeft` is the clue giver's own
  * flowers still to find. Returns the problem, or null when the clue is
- * legal. Shared by the server, the client form and the AI.
+ * legal. Used for the AI partner's clues only: players are trusted to
+ * follow the clue rules, so `applyAction` does not check their words.
  */
 export function validateClue(
   cards: readonly { word: string; bloomed: boolean }[],
@@ -183,9 +184,9 @@ function giveClue(state: GameState, seat: Seat, word: string, targets: number[])
   if (flowersLeft === 0) return { ok: false, error: problem("noFlowersLeft") };
   const targetError = validateTargets(state.cards, (i) => state.cards[i]?.key[seat] === "flower", targets);
   if (targetError) return { ok: false, error: targetError };
+  // Players are trusted with the clue word itself: only an empty one is refused.
+  if (!word) return { ok: false, error: problem("clueEmpty") };
   const clue: Clue = { word, count: targets.length };
-  const error = validateClue(state.cards, flowersLeft, clue);
-  if (error) return { ok: false, error };
 
   state.clueGiver = seat;
   state.clue = clue;

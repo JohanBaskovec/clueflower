@@ -1,4 +1,4 @@
-import { type GameView, type Problem, validateClue } from "@clueflower/shared";
+import type { GameView, Problem } from "@clueflower/shared";
 import { type FormEvent, useState } from "react";
 import { useConnection } from "../ConnectionContext.js";
 import { useI18n } from "../i18n/I18nContext.js";
@@ -7,18 +7,16 @@ import { useI18n } from "../i18n/I18nContext.js";
 export function ClueForm({ game, targets }: { game: GameView; targets: readonly number[] }) {
   const connection = useConnection();
   const { t, describe } = useI18n();
-  const remaining = game.yourFlowersLeft;
   const [word, setWord] = useState("");
   const [error, setError] = useState<Problem | null>(null);
   const [sending, setSending] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const clue = { word: word.trim(), count: targets.length };
-    const problem = targets.length === 0 ? { code: "clueNoTargets" as const } : validateClue(game.cards, remaining, clue);
-    if (problem) return setError(problem);
+    // Players are trusted with their clue word: nothing is checked but the targets.
+    if (targets.length === 0) return setError({ code: "clueNoTargets" });
     setSending(true);
-    const serverError = await connection.sendAction({ type: "giveClue", word: clue.word, targets: [...targets] });
+    const serverError = await connection.sendAction({ type: "giveClue", word: word.trim(), targets: [...targets] });
     setSending(false);
     setError(serverError);
     if (!serverError) setWord("");

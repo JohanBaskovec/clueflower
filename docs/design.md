@@ -49,7 +49,7 @@ So there are 15 flowers to find in all (9 per side, 3 shared).
 A turn (one "day"):
 
 1. On day 1, whoever has a good clue first gives it (or hands the first clue to their partner). After that the Gardeners alternate.
-2. The Clue Giver types one word and taps the flowers on their own side that it is for, for example *petal* for ROSE, TULIP and DAISY. The Seeker sees *petal 3*: the number is how many flowers were tapped. The word may not be on the board, or contain or be contained in a board word that has not bloomed. The chosen cards (the clue's **targets**) stay secret from the Seeker until the game ends; the Clue Giver sees a small tag with the clue on each of them.
+2. The Clue Giver types one word and taps the flowers on their own side that it is for, for example *petal* for ROSE, TULIP and DAISY. The Seeker sees *petal 3*: the number is how many flowers were tapped. The word should not be on the board, or contain or be contained in a board word that has not bloomed. Players are trusted to follow this: the game does not check their clue words (only an empty clue is refused). Claude's clues are checked. The chosen cards (the clue's **targets**) stay secret from the Seeker until the game ends; the Clue Giver sees a small tag with the clue on each of them.
    On the board, each card's colour is its kind on your own side: green for flowers, light brown for weeds, black (with white text) for Amanitas. Cards carry no icons. Small dots add what picks revealed: a brown dot bottom left for a weed picked on your side, bottom right for one picked on your partner's side, and once the game is over a dot top right in the colour of your partner's side.
 3. The Seeker picks cards one at a time, judged by the **Clue Giver's** side. Tapping a card marks it ✓ as a maybe (tap again to unmark); only the 👆 button on a marked card picks it. They must pick at least one. A flower blooms and they may keep going, with no limit; they may stop whenever they like.
 4. A weed ends the turn. The card stays in play for the other direction (it may be a flower on the other side), but cannot be picked again for the same Clue Giver. An Amanita ends the game.
@@ -127,7 +127,7 @@ clueflower/
 
 ## Rules engine and variants
 
-The rules are pure functions in `packages/shared`: no network, no clock, no randomness except a seeded generator passed in. That makes them easy to test and lets the client reuse them, for example to check a clue before sending it.
+The rules are pure functions in `packages/shared`: no network, no clock, no randomness except a seeded generator passed in. That makes them easy to test and lets the client reuse them, for example to know which cards can be tapped.
 
 - `createGame(rules, language, rng)` deals a board from that language's word list, plus both sides of the key.
 - `applyAction(state, seat, action)` returns the next state or a `Problem` (an error code, see [Languages](#languages)). Seats are `"a"` and `"b"`; the engine checks that the seat may act. Actions: `giveClue` (a word and its target cards; the number is their count), `guess`, `endGuessing`, and `pass` (hand the first clue to the partner).
@@ -164,7 +164,7 @@ So two friends can play a French game while one reads the interface in English. 
 
 - **Supported**: English (`en`) and French (`fr`). `Language`, `LANGUAGES` and `LANGUAGE_NAMES` live in `packages/shared/src/language.ts`.
 - **Word lists**: `WORDS` in `packages/shared/src/words.ts` holds one list per language. The French list has 344 nouns, written in capitals with their accents (`ÉCUREUIL`, `CŒUR`); no two are the same once accents are removed.
-- **Clue checks** compare words without accents or case, so `etoile` is caught on a board with `ÉTOILE`. Clues may contain apostrophes and hyphens (`aujourd'hui`, `arc-en-ciel`).
+- **Clue checks** (`validateClue`, applied to Claude's clues only) compare words without accents or case, so `etoile` is caught on a board with `ÉTOILE`. Clues may contain apostrophes and hyphens (`aujourd'hui`, `arc-en-ciel`).
 - **Errors travel as codes.** The server never sends display text: every refusal is a `Problem` (`{ code, params }`, in `packages/shared/src/problems.ts`), and each browser shows it in its own interface language with `problemText(problem, language)`. The same goes for AI errors shown in the room.
 - **Interface text** lives in `packages/client/src/i18n/messages.ts`, one typed `Messages` object per language, so a missing translation is a type error. Components read it through `useI18n()`. French uses *tu* for the player.
 - **The AI Gardener** keeps English instructions; for a French game the prompt adds a note that the board and clues are French and its clue must be one French word. The practice bot has its own French clue words.
@@ -181,7 +181,7 @@ In Solo mode Claude is the other Gardener (seat `b`), called from the room's Dur
 - **Giving a clue**, it receives its side of the key (flowers, weeds and Amanitas still in play) and its earlier clues with their targets, and returns `{ clue, targets }`; the number is the count of targets. The prompt walks it through checking every weed and Amanita against the clue before answering, and prefers a precise clue for 1 or 2 over a vague one for 3 or more.
 - **Picking**, it receives the clue, its own side of the key and the overlap table, since a card's kind on its side hints at the human's (an Amanita on its side is the riskiest pick). It returns an ordered list of picks; the room plays them one at a time and stops when the turn ends. If the day then passes to the AI, it gives the next clue straight away.
 - **In sudden death**, it receives every clue of the game and the number of the human's flowers left, and returns exactly that many picks, most confident first. It asks again if picks are still needed.
-- Answers come back as JSON matching a schema (structured outputs), checked again by the rules engine. An illegal clue, such as a word on the board or a target that is not one of its flowers, triggers one retry, then the practice bot. Nicknames are never sent to Claude.
+- Answers come back as JSON matching a schema (structured outputs), checked again on the server. An illegal clue, such as a word on the board or a target that is not one of its flowers, triggers one retry, then the practice bot. Nicknames are never sent to Claude.
 - Models: Claude Opus 5.5 gives clues (the hard job: one word that links several flowers and stays clear of every weed and Amanita; Sonnet 5.5 often led players to weeds in playtests), and Claude Haiku 5.5 picks cards. Both run at `medium` effort. Each role's model and effort are set in `wrangler.jsonc` (`AI_CLUE_MODEL`, `AI_CLUE_EFFORT`, `AI_SEEKER_MODEL`, `AI_SEEKER_EFFORT`).
 - Server-side refusal fallbacks are on for models that support them (Opus, Sonnet), so a rare safety decline is retried on another model. Haiku has none, so a decline there goes to the practice bot.
 - Without an API key, or when the API fails, a simple practice bot plays and the players see why.
